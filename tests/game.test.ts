@@ -5,7 +5,7 @@ import {
   newPlayer, resetGame, settle, type Game,
 } from '../server/engine.ts'
 import {
-  CARDS, HAZARDS, MAX_PLAYERS, RELICS, STAGES, STEP_MS, TREASURES, TREASURE_DECK, TURN_SECONDS,
+  CARDS, DEFAULT_ROUNDS, HAZARDS, MAX_PLAYERS, MAX_ROUNDS, RELICS, STAGES, STEP_MS, TREASURES, TREASURE_DECK, TURN_SECONDS,
   collectTrail, copiesInPlay, isHazard, isRelic, repeatRisk, undrawnRelics,
   type CardId, type Choice,
 } from '../shared/game.ts'
@@ -313,12 +313,16 @@ test('rejects duplicated and stale choices and waits for all active players', ()
   assert.throws(() => choose(g, a, g.board.turn, 'explore'))
 })
 
-test('playing to the end of all five stages always leaves a valid deck', () => {
-  assert.equal(STAGES.length, 5)
+test('playing to the end of a standard or extended game always leaves a valid deck', () => {
+  assert.equal(DEFAULT_ROUNDS, 5)
+  assert.equal(MAX_ROUNDS, 10)
   for (let n = 0; n < 30; n++) {
     const g = gameOf(8)
-    for (let stage = 1; stage <= STAGES.length; stage++) {
+    if (n % 2) g.board.totalRounds = MAX_ROUNDS
+    for (let stage = 1; stage <= g.board.totalRounds; stage++) {
       if (stage > 1) beginStage(g, false)
+      assert.ok(g.board.history[0].includes(STAGES[stage - 1]))
+      if (stage > RELICS.length) assert.match(g.board.history[1], /不再新增神器/)
       const deck = [...g.board.path, ...g.deck]
       checkTreasures(deck)
       assert.equal(deck.length, g.board.deckSize)
@@ -330,8 +334,22 @@ test('playing to the end of all five stages always leaves a valid deck', () => {
         assert.deepEqual(undrawnRelics(g.board).sort(), g.deck.filter(isRelic).sort())
         everyone(g)
       }
-      assert.equal(g.board.phase, stage < STAGES.length ? 'roundEnd' : 'finished')
+      assert.equal(g.board.phase, stage < g.board.totalRounds ? 'roundEnd' : 'finished')
       assert.ok(g.players.every(p => p.bag === 0 && p.score === 0))
     }
+    assert.throws(() => beginStage(g, true), /本局已结束/)
   }
+})
+
+test('long games retain undrawn relics without duplicating or re-issuing them', () => {
+  const g = gameOf(2)
+  resetGame(g)
+  g.board.totalRounds = MAX_ROUNDS
+  for (let stage = 1; stage <= MAX_ROUNDS; stage++) {
+    nextWith(g, stage === 6 ? 'condor' : 'ruby')
+    const expected = RELICS.slice(0, stage).filter(id => stage < 6 || id !== 'condor')
+    assert.deepEqual(g.deck.filter(isRelic).sort(), expected.sort())
+    everyone(g, 'camp')
+  }
+  assert.equal(g.board.phase, 'finished')
 })

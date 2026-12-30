@@ -51,6 +51,7 @@ async function player(name, avatar, mobile) {
 async function observe(p) {
   await p.evaluate(() => {
     window.framesSeen = []
+    let initialIds
     function frame() {
       const el = document.querySelector('.board')
       if (el) {
@@ -59,7 +60,10 @@ async function observe(p) {
           return rect ? Math.round(rect.left + rect.width / 2) : null
         }
         const pawn = el.querySelector('.latest .pawn')
-        const seats = [...el.querySelectorAll('.team-row')]
+        const roster = [...el.querySelectorAll('.team-row')]
+        initialIds ??= roster.map(row => row.dataset.player)
+        // Track the same recipients through UI reordering.
+        const seats = initialIds.map(id => roster.find(row => row.dataset.player === id))
         const flights = [...el.querySelectorAll('.gem-flight')]
         const diamond = flights[0]?.getBoundingClientRect()
         window.framesSeen.push({
@@ -77,7 +81,9 @@ async function observe(p) {
           flown: center('.flight'), going: center('.return-flight'), pawn: center('.latest .pawn'),
           opacity: pawn ? Number(getComputedStyle(pawn).opacity) : null,
           bag: Number(el.querySelector('.my-bag').textContent),
-          safe: Number(el.querySelectorAll('.player-loot')[1].lastElementChild.textContent),
+          safe: Number(seats[1].querySelector('.bank-slot b').textContent),
+          secondX: Math.round(seats[1].getBoundingClientRect().left),
+          order: roster.map(row => initialIds.indexOf(row.dataset.player)),
           matched: el.querySelectorAll('.route-step.matched').length,
         })
       }
@@ -90,11 +96,14 @@ async function observe(p) {
 try {
   const [a, b] = await Promise.all([player('阿洛', 0, false), player('米娅', 3, true)])
   await click(a, '创建房间')
+  await a.getByLabel('每局回合数').selectOption('3')
   const code = await a.locator('.room-code strong').innerText()
   await click(b, '加入房间')
   await b.getByLabel('四位房间号').fill(code)
   await click(b, '进入房间')
   await wait(b, '.lobby')
+  assert.match(await b.locator('.round-select').textContent(), /共 3 回合/)
+  assert.equal(await b.locator('.round-select select').count(), 0)
   for (const [name, avatar] of [['老乔',2],['伊娜',1],['里昂',4],['小岚',5],['绒绒',6],['花斑',7]]) {
     const client = io(base, { transports: ['websocket'], forceNew: true })
     const peer = { client }
@@ -132,6 +141,7 @@ try {
       await click(b, '返回营地')
       await wait(b, '.waiting')
       assert.equal(await a.locator('.return-flight').count(), 0)
+      assert.equal(await a.locator('.withdrawn').count(), 0)
       assert.equal(await a.locator('.pawn').count(), 8)
     } else if (n < 3) await click(b, '继续探索')
     if (n === 4) {
@@ -140,6 +150,13 @@ try {
       assert.equal(await b.locator('.decision-label b').nth(1).innerText(), '8')
       assert.equal(await b.locator('.pawn.self').count(), 0)
       assert.equal(await a.locator('.retrieved').count(), 1)
+      for (const p of pages) {
+        assert.equal(await p.locator('.team-row:first-child .player-name b').textContent(), '米娅')
+        assert.match(await p.locator('.team-row:first-child .withdrawn').textContent(), /已撤离/)
+        assert.equal(await p.locator('.withdrawn').count(), 1)
+        assert.equal(await p.locator('.team-row:first-child .bank-slot b').textContent(), '8')
+      }
+      await Promise.all([snap(a, 'withdrawn'), snap(b, 'withdrawn-phone')])
     }
     if (n === 9) {
       await snap(a, 'long')
@@ -222,6 +239,8 @@ try {
   assert.ok(during(3, 'retreat').every(f => f.bags[1] === 3 && f.safe === 0 && f.trail === 0))
   assert.deepEqual(during(3, 'bank')[0].amounts, [0,8,0,0,0,0,0,0])
   assert.ok(during(3, 'bank').every(f => f.paid ? f.safe === 8 && f.bags[1] === 0 : f.safe === 0 && f.bags[1] === 3))
+  assert.ok(new Set(during(4, 'deal').map(f => f.secondX)).size > 3, 'the first return moves smoothly into the lead')
+  assert.deepEqual(during(4, 'ready')[0].order, [1,0,2,3,4,5,6,7])
   const collected = during(9, 'collect')
   assert.deepEqual(collected[0].amounts, [0,0,8,8,0,0,0,0])
   assert.deepEqual(collected[0].sources.sort(), ['4','5','6','8'])
@@ -246,10 +265,14 @@ try {
   assert.equal(loss.at(-1).bag, 0)
   assert.equal(loss.at(-1).opacity, 0)
   assert.ok(end.every(f => f.safe === 8))
+  assert.deepEqual(end.at(-1).order, [2,3,1,0,4,5,6,7])
+  assert.equal(await a.locator('.podium').count(), 0)
   assert.deepEqual(await a.locator('.ranks > div > b').allTextContents(), await b.locator('.ranks > div > b').allTextContents())
   console.log('Motion passed: private voting, 8 avatars, mouse and touch scroll, retreat, draw/flip, movement, double hazard, loss', [...new Set(loss.map(f => f.bag))])
   await click(a, '下次远征')
   await Promise.all(pages.map(p => ready(p, 1)))
+  assert.equal(await a.locator('.withdrawn').count(), 0)
+  assert.deepEqual(await a.locator('.team-row .bank-slot b').allTextContents(), ['16','16','8','0','0','0','0','0'])
   await Promise.all(peers.map(({client,view}) => client.timeout(4000).emitWithAck('action', { type: 'choose', turn: view.turn, choice: 'camp' })))
   await Promise.all(pages.map(p => click(p, '返回营地')))
   await wait(a, '.board[data-beat=retreat]')
@@ -269,8 +292,23 @@ try {
   assert.equal(await a.locator('.route-step:first-child .gem-cache b').textContent(), '2')
   assert.equal(await a.locator('.latest .gem-cache').count(), 0)
   await wait(a, '.board[data-beat=bank]')
-  await wait(a, '.results')
-  assert.deepEqual(await a.locator('.ranks > div > b').allTextContents(), ['17','17','9','1','1','1','1','1'])
+  await Promise.all(pages.map(p => wait(p, '.finale')))
+  for (const p of pages) {
+    assert.deepEqual(await p.locator('.prize-score b').allTextContents(), ['17','17','9'])
+    assert.deepEqual(await p.locator('.plinth span').allTextContents(), ['1','1','3'])
+    assert.deepEqual(await p.locator('.finishers .place').allTextContents(), Array(5).fill('4'))
+    assert.deepEqual(await p.locator('.final-score b').allTextContents(), Array(5).fill('1'))
+    assert.equal(await p.locator('.winner-crown').count(), 2)
+    assert.equal(await p.evaluate(() => document.body.scrollWidth <= innerWidth), true)
+  }
+  assert.ok(await a.locator('.prize').first().evaluate(el => el.getAnimations().some(anim => anim.animationName === 'ascend')))
+  if (process.env.CAPTURE) {
+    await a.waitForTimeout(1750)
+    await Promise.all([snap(a, 'awards'), snap(b, 'awards-phone')])
+  }
+  await click(a, '查看末轮明细与记录')
+  assert.deepEqual(await a.locator('dialog .ranks > div > b').allTextContents(), ['17','17','9','1','1','1','1','1'])
+  await click(a, '关闭')
   assert.deepEqual(errors, [])
   console.log('All-camp return passed. No browser errors.')
 } finally {

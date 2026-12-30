@@ -2,7 +2,7 @@ import { test, type TestContext } from 'node:test'
 import { createServer } from 'node:http'
 import assert from 'node:assert/strict'
 import { io, type Socket } from 'socket.io-client'
-import { STAGES, type Action, type CardId, type ToClient, type ToServer, type View } from '../shared/game.ts'
+import { DEFAULT_ROUNDS, MAX_ROUNDS, type Action, type CardId, type ToClient, type ToServer, type View } from '../shared/game.ts'
 import { attachRooms } from '../server/rooms.ts'
 
 import { expeditionDeck } from '../server/engine.ts'
@@ -84,7 +84,7 @@ test('private simultaneous turns, reconnect, host handoff, finish and return to 
   assert.equal(c.view.choice, 'camp')
   await b.act({ type: 'choose', turn, choice: 'camp' })
   assert.equal(b.view.phase, 'roundEnd')
-  for (let stage = 2; stage <= STAGES.length; stage++) {
+  for (let stage = 2; stage <= DEFAULT_ROUNDS; stage++) {
     await b.act({ type: 'next' })
     assert.equal(b.view.stage, stage)
     await Promise.all([b, c].map(player => player.act({ type: 'choose', turn: b.view.turn, choice: 'camp' })))
@@ -100,6 +100,50 @@ test('private simultaneous turns, reconnect, host handoff, finish and return to 
   await c.wait(v => v.host === v.me)
   await c.act({ type: 'leave' })
   assert.ok((await c.act({ type: 'join', code, profile })).error)
+})
+
+test('only the lobby host sets the game length, which survives reconnects, replays and lobby resets', async t => {
+  const client = await setup(t, ['aqua'])
+  const host = await client()
+  const guest = await client()
+  const { code } = await host.act({ type: 'create', profile })
+  assert.equal(host.view.totalRounds, DEFAULT_ROUNDS)
+  for (const totalRounds of [0, -1, 1.2, MAX_ROUNDS + 1, '3' as unknown as number]) {
+    assert.ok((await host.act({ type: 'setRounds', totalRounds })).error)
+  }
+  assert.deepEqual(await host.act({ type: 'setRounds', totalRounds: MAX_ROUNDS }), {})
+  const { token } = await guest.act({ type: 'join', code: code!, profile })
+  assert.equal(guest.view.totalRounds, MAX_ROUNDS)
+  assert.ok((await guest.act({ type: 'setRounds', totalRounds: 4 })).error)
+  assert.deepEqual(await host.act({ type: 'setRounds', totalRounds: 1 }), {})
+  await guest.wait(v => v.totalRounds === 1)
+  await host.act({ type: 'start' })
+  assert.ok((await host.act({ type: 'setRounds', totalRounds: 3 })).error)
+  guest.socket.disconnect()
+  const resumed = await client()
+  await resumed.act({ type: 'resume', code: code!, token: token! })
+  assert.equal(resumed.view.totalRounds, 1)
+  for (let i = 0; i < 2; i++) {
+    if (i) await host.act({ type: 'replay' })
+    const turn = host.view.turn
+    assert.equal(host.view.stage, 1)
+    assert.equal(host.view.totalRounds, 1)
+    assert.equal(host.view.players[0].score, 0)
+    await Promise.all([host, resumed].map(p => p.act({ type: 'choose', turn, choice: 'camp' })))
+    await Promise.all([host, resumed].map(p => p.wait(v => v.phase === 'finished' && v.turn === turn)))
+  }
+  await host.act({ type: 'lobby' })
+  assert.equal(host.view.totalRounds, 1)
+  assert.equal(host.view.phase, 'lobby')
+})
+
+test('solo practice validates and uses custom game length', async t => {
+  const client = await setup(t)
+  const solo = await client()
+  assert.ok((await solo.act({ type: 'practice', profile, totalRounds: 0 })).error)
+  await solo.act({ type: 'practice', profile, totalRounds: 3 })
+  assert.equal(solo.view.totalRounds, 3)
+  assert.equal(solo.view.phase, 'playing')
 })
 
 test('host can remove a member from the waiting room and the removed seat is closed', async t => {

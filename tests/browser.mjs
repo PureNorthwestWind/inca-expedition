@@ -1,7 +1,7 @@
 // Run against a running production server. Override BROWSER_CHANNEL or GAME_URL as needed.
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
-import { CARD_IDS, STAGES } from '../shared/game.ts'
+import { CARD_IDS, DEFAULT_ROUNDS } from '../shared/game.ts'
 
 const url = process.env.GAME_URL || 'http://127.0.0.1:5173'
 const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome' })
@@ -77,6 +77,7 @@ try {
   await a.keyboard.press('Escape')
   await a.keyboard.press('Escape')
   await click(a, '创建房间')
+  assert.equal(await a.getByLabel('每局回合数').inputValue(), String(DEFAULT_ROUNDS))
   const code = await a.locator('.room-code strong').innerText()
   assert.match(code, /^[0-9A-Z]{4}$/)
   await a.locator('.room-code button').last().click()
@@ -102,7 +103,7 @@ try {
     const relic = a.locator('.drawn.relic .card-badge')
     if (await relic.count()) assert.ok(undrawn.delete(Number(await relic.innerText())))
   }
-  for (let stage = 1; stage <= STAGES.length; stage++) {
+  for (let stage = 1; stage <= DEFAULT_ROUNDS; stage++) {
     await Promise.all([a,b].map(p => wait(p, '.drawn')))
     const deckSize = Number((await a.locator('.route-total').innerText()).split('/')[1])
     undrawn.add(relicValues[stage - 1])
@@ -146,23 +147,39 @@ try {
         await snap(a, 'game-desktop')
         await snap(b, 'game-mobile')
       }
-      const stop = stage === STAGES.length && n === 1
+      const stop = stage === DEFAULT_ROUNDS && n === 1
       await click(b, stop ? '返回营地' : '继续探索')
       await wait(b, '.waiting')
       await click(a, stop ? '返回营地' : '继续探索')
       await Promise.all([a,b].map(p => wait(p, `.path button:nth-child(${n + 1}), .results`)))
     }
     await Promise.all([a,b].map(p => wait(p, '.results')))
-    const scores = p => p.locator('.ranks > div > b').allInnerTexts()
+    const scores = p => p.locator('.ranks > div > b, .prize-score b').allInnerTexts()
+    assert.equal((await scores(a)).length, 2)
     assert.deepEqual(await scores(a), await scores(b))
-    if (stage < STAGES.length) {
+    if (stage < DEFAULT_ROUNDS) {
       assert.equal(await a.locator('.pair .game-card').count(), 2)
       assert.match(await b.locator('.last-hazard').innerText(), /第二次/)
+    } else {
+      assert.equal(await a.locator('.prize').count(), 2)
+      assert.equal(await b.locator('.finishers').count(), 0)
+      assert.equal(await a.locator('.prize').first().evaluate(el => el.getAnimations().length), 0)
     }
     console.log('round', stage, 'scores', await scores(a))
     await snap(a, 'round-' + stage)
-    if (stage !== STAGES.length) await click(a, '下次远征')
+    if (stage !== DEFAULT_ROUNDS) await click(a, '下次远征')
   }
+  await click(a, '返回房间')
+  await wait(b, '.lobby')
+  await a.getByLabel('每局回合数').selectOption('1')
+  await b.getByText('共 1 回合', { exact: true }).waitFor()
+  await click(a, '开始探险')
+  for (const p of [a,b]) {
+    await wait(p, '.choices')
+    assert.match(await p.locator('.stage small').textContent(), /远征 1 \/ 1/)
+    await click(p, '返回营地')
+  }
+  await wait(b, '.podium')
   await click(a, '返回房间')
   await wait(b, '.lobby')
   await click(b, '离开房间')
@@ -176,9 +193,16 @@ try {
   await click(a, '离开')
   await wait(a, '.home')
   await wait(b, '.seats-title button')
+  await a.setViewportSize({ width: 1024, height: 768 })
+  await click(a, '编辑探险家档案')
+  await a.getByLabel('探险家昵称').fill('今天来这里寻找小宝藏')
+  await click(a, '保存档案')
+  await a.getByLabel('每局回合数').selectOption('7')
   await click(a, '单人练习')
   await wait(a, '.choices')
+  assert.match(await a.locator('.stage small').textContent(), /远征 1 \/ 7/)
   assert.equal(await a.locator('.team-row').count(), 4)
+  assert.ok(await a.locator('.team-row.mine').evaluate(row => row.scrollWidth <= row.clientWidth))
   await click(a, '继续探索')
   await wait(a, '.path button:nth-child(2), .results')
   assert.deepEqual(log, [])
