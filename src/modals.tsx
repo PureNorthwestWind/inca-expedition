@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ArrowRight, Check, ChevronLeft, ChevronRight, Copy, LogIn, Shuffle } from 'lucide-react'
 import {
   CARDS, CARD_IDS, AVATARS, HAZARDS, HAZARD_COPIES, KINDS, RELICS,
-  STAGES, TREASURES, TREASURE_COPIES, TREASURE_DECK, TURN_SECONDS, type CardId, type Kind, type Profile,
+  DEFAULT_ROUNDS, MAX_ROUNDS, TREASURES, TREASURE_COPIES, TREASURE_DECK, TURN_SECONDS, type CardId, type Kind, type Profile,
 } from '../shared/game'
 import { copy, type Send } from './session'
 import { Avatar, Button, Card, Modal } from './ui'
@@ -121,12 +121,12 @@ function Example() {
   </details>
 }
 
-export function Rules({ close }: Close) {
+export function Rules({ close, totalRounds }: Close & { totalRounds?: number }) {
   return <Modal title="游戏规则" wide onClose={close}>
     <div className="rules">
-      <p className="intro">2–8 人同行，共 {STAGES.length} 次远征。每颗带回营地的宝石得 1 分，加上带回的神器分值，总分最高者获胜。同分共享胜利。</p>
+      <p className="intro">2–8 人同行，{totalRounds ? `本局共 ${totalRounds} 回合` : `每局可选 1–${MAX_ROUNDS} 回合，默认 ${DEFAULT_ROUNDS} 回合`}。每回合远征一次。每颗带回营地的宝石得 1 分，加上带回的神器分值，总分最高者获胜。同分共享胜利。</p>
       <h3>01　看清刚翻开的牌</h3>
-      <p>每轮有 {TREASURE_DECK.length} 张宝藏卡，{treasurePoints}。开局时{hazardNames}各 {HAZARD_COPIES} 张。每轮开始时新增 1 张神器卡，分值依次为 {relicValues} 分。之前未翻开的神器留在牌堆中，一起洗匀后翻开首张。</p>
+      <p>每轮有 {TREASURE_DECK.length} 张宝藏卡，{treasurePoints}。开局时{hazardNames}各 {HAZARD_COPIES} 张。前 {RELICS.length} 轮每轮新增 1 张神器卡，分值依次为 {relicValues} 分。之后不再新增，未翻开的神器仍会洗入下一轮牌堆。</p>
       <div className="rule-cards">
         {(['emerald', 'undead', RELICS[0]] as const).map((id, i) => <div key={id}>
           <Card id={id} /><div><strong>{KINDS[CARDS[id].kind]}</strong>
@@ -136,7 +136,7 @@ export function Rules({ close }: Close) {
       <p>新牌依次放在右侧。青绿色外圈标出你的头像。宝藏卡左上角是原始点数，右上角的小宝石标出还留在这张牌上的数量。路线较长时可以左右拖动，点「最新」回到队伍所在的位置。</p>
       <h3>02　秘密决定，先撤离再翻牌</h3>
       <ul>
-        <li><b>返回营地</b>　带回背包里的宝石，并与本次一起撤离的人平分沿途宝石，余数继续留在路上。回营后休息到下一轮。</li>
+        <li><b>返回营地</b>　带回背包里的宝石，并与本次一起撤离的人平分沿途宝石，余数继续留在路上。回营后休息到下一轮。下方队伍按营地累计得分从高到低排列，背包里的宝石暂不计分。</li>
         <li><b>继续探索</b>　回营者结算完毕后，留下的人再翻一张。若灾难重复，仍在场的所有人丢失本轮背包中的宝石，已回营的收获不受影响。</li>
       </ul>
       <Example />
@@ -151,7 +151,7 @@ const galleryText = {
   all: `${TREASURE_DECK.length} 张宝藏　·　${HAZARDS.length} 类灾难各 ${HAZARD_COPIES} 张　·　${RELICS.length} 件神器`,
   treasure: `${TREASURES.length} 种卡面，每种 ${TREASURE_COPIES} 张　·　每轮结束后，全部 ${TREASURE_DECK.length} 张宝藏卡重新洗入牌堆`,
   hazard: '开局每类各 3 张，重复出现时移除触发终止的那 1 张。',
-  relic: '每轮新增 1 张神器卡，未翻开的留到下一轮。独自回营可带走沿途全部神器。',
+  relic: `前 ${RELICS.length} 轮每轮新增 1 张神器卡，未翻开的留到下一轮。独自回营可带走沿途全部神器。`,
 }
 
 export function Gallery({ close, inspect }: Close & { inspect: ShowCard }) {

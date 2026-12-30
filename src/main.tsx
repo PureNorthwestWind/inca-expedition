@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { BookOpen, CircleAlert, Compass, LogIn, LogOut, Maximize, Minimize, Pencil, PlayingCards, Plus, Volume2, VolumeX } from 'lucide-react'
-import { type CardId, type Profile } from '../shared/game'
-import { Avatar, Button, Card, Ornament } from './ui'
+import { DEFAULT_ROUNDS, type CardId, type Profile } from '../shared/game'
+import { Avatar, Button, Card, Ornament, RoundSelect } from './ui'
 import { ConfirmLeave, Details, Gallery, Invite, JoinModal, ProfileModal, Rules } from './modals'
 import { effect, getProfile, needsName, saveProfile, useGame } from './session'
 import { Lobby, Table } from './play'
@@ -11,6 +11,7 @@ import './base.css'
 import './home.css'
 import './dialog.css'
 import './table.css'
+import './awards.css'
 import './route.css'
 import './gems.css'
 
@@ -28,6 +29,7 @@ function Scene() {
 
 function App() {
   const [profile, setProfile] = useState(getProfile)
+  const [practiceRounds, setPracticeRounds] = useState(DEFAULT_ROUNDS)
   const [popup, show] = useState<Popup>(inviteCode ? 'join' : null)
   const [detail, inspect] = useState<CardId | null>(null)
   const [muted, mute] = useState(() => localStorage.getItem('inca-muted') === '1')
@@ -113,7 +115,8 @@ function App() {
           <Button disabled={pending} variant="jade" onClick={() => show('join')}><LogIn strokeWidth={2.5} />加入房间</Button>
         </div>
         <Ornament className="practice">
-          <button disabled={pending} onClick={() => send({ type: 'practice', profile })}><Compass />单人练习</button>
+          <button disabled={pending} onClick={() => send({ type: 'practice', profile, totalRounds: practiceRounds })}><Compass />单人练习</button>
+          <RoundSelect value={practiceRounds} onChange={setPracticeRounds} pending={pending} />
         </Ornament>
       </div>
     </main>}
@@ -129,7 +132,7 @@ function App() {
         if (await send({ type: 'create', profile: p })) { remember(p); close() }
       }} />}
     {popup === 'join' && <JoinModal initial={inviteCode} requireName={requireName} save={remember} {...{ profile, pending, send, close }} />}
-    {popup === 'rules' && <Rules close={close} />}
+    {popup === 'rules' && <Rules close={close} totalRounds={view?.totalRounds} />}
     {popup === 'gallery' && <Gallery {...{ close, inspect }} />}
     {popup === 'exit' && view && <ConfirmLeave close={close} playing={view.phase === 'playing' || view.phase === 'roundEnd'}
       leave={async () => { if (await send({ type: 'leave' })) close() }} />}

@@ -167,6 +167,26 @@ h1 { margin: 0; font-size: 1em; }
 }
 .practice button svg { width: 1.24em; height: 1.24em; }
 .practice button:hover { transform: translateY(-2px); color: #fff4d1; }
+.round-select { position: relative; display: inline-flex; align-items: center; color: var(--gold); flex: none; }
+.round-select select {
+  cursor: pointer;
+  appearance: none;
+  border: 1px solid #deb5699e;
+  border-radius: 9px;
+  background: linear-gradient(160deg, #1c4035ed, #051b16f5);
+  box-shadow: inset 0 1px 3px #ffdfa11a, 0 2px 8px #0004;
+  font-family: inherit;
+  font-weight: 600;
+  font-size: 16px;
+  color: var(--cream);
+  padding: 0 35px 0 15px;
+  height: 46px;
+}
+.round-select select:hover, .round-select select:focus-visible { border-color: var(--gold); outline-color: var(--gold); }
+.round-select option { background: #0b2820; }
+.round-select svg { position: absolute; right: 10px; pointer-events: none; }
+.practice .round-select select { font-size: clamp(13px, 1.75em, 17px); height: 2.5em; padding-inline: 12px 29px; }
+.practice .round-select svg { right: 8px; }
 
 @media (max-aspect-ratio: 4/3) and (min-width: 701px) {
   .scene { background-size: auto,auto,auto, 125% 100%; }
@@ -212,9 +232,9 @@ h1 { margin: 0; font-size: 1em; }
   .home-actions { width: min(90vw, 450px); gap: 12px; }
   .home-actions .carved { font-size: clamp(16px, 4.45vw, 20px); flex: 1; height: 3.25em; }
   .home-actions .carved .button-label { gap: .35em; }
-  .practice { margin-top: 19px; gap: 16px; }
+  .practice { margin-top: 19px; gap: 11px; }
   .practice button { font-size: 15px; }
-  .practice i { width: 55px; }
+  .practice i { width: min(11vw, 55px); }
 }
 @media (max-width: 370px) {
   .profile { --size: 37px; font-size: 12px; gap: 5px; }

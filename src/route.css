@@ -390,14 +390,39 @@
   background: linear-gradient(transparent, var(--rule) 30% 70%, transparent);
 }
 .team-row.mine { background: #68ffc00b; border-color: #beab6759; }
-.player-id { --size: 38px; justify-content: center; gap: 9px; }
+.player-id { --size: 38px; min-width: 0; justify-content: center; gap: 9px; }
 .player-name { display: flex; flex-direction: column; min-width: 0; }
 .player-name b { font-size: 15px; }
 .player-name small { font-size: 12px; margin-top: 3px; gap: 4px; }
-.team-row[data-state=safe] .player-name small { color: var(--green); }
-.team-row[data-state=safe] .player-id .avatar { box-shadow: 0 0 0 2px #47bd9ba8; }
+.team-row[data-state=safe] {
+  background: #010e0cc9;
+  border-color: #4c8f7755;
+  transition: background-color .32s, border-color .32s;
+}
+.team-row.mine[data-state=safe] { border-color: #d7b57599; }
+.team-row[data-state=safe] :is(.avatar, .player-name b, .bag-slot) {
+  filter: brightness(.69) saturate(.5);
+  transition: filter .35s;
+}
+.player-name small.withdrawn {
+  align-self: flex-start;
+  padding: 1px 5px;
+  color: #a7ffdc;
+  background: #0c4131;
+  box-shadow: inset 0 0 0 1px #56c59a8c;
+  font-weight: 700;
+  line-height: 1.45;
+  white-space: nowrap;
+  border-radius: 4px;
+  animation: withdraw-stamp .43s ease-out;
+}
+@keyframes withdraw-stamp {
+  0% { opacity: 0; transform: translateY(-8px) scale(1.45) rotate(-8deg); }
+  50% { transform: scale(.91); filter: brightness(1.7); }
+  75% { transform: scale(1.08); }
+}
 .team-row[data-state=lost] .player-name small { color: #ff9975; }
-.player-loot { justify-content: center; gap: 18px; margin-top: 7px; }
+.player-loot { flex: none; justify-content: center; gap: 18px; margin-top: 7px; }
 .player-loot > span { gap: 5px; color: var(--gold); }
 .player-loot > span:first-child { color: var(--green); }
 .player-loot b { font: 700 17px Georgia, serif; font-variant-numeric: tabular-nums; }
@@ -408,6 +433,11 @@
   .team:is([data-members="2"],[data-members="3"],[data-members="4"]) .team-row { display: flex; justify-content: center; gap: clamp(12px, 2vw, 36px); }
   .team:is([data-members="2"],[data-members="3"],[data-members="4"]) .player-loot { margin-top: 0; gap: 15px; }
   .team:is([data-members="2"],[data-members="3"],[data-members="4"]) .player-id { --size: 44px; }
+}
+@media (min-width: 1020px) and (max-width: 1199px) {
+  .team[data-members="4"] .team-row { gap: 9px; }
+  .team[data-members="4"] .player-id { --size: 34px; }
+  .team[data-members="4"] .player-loot { gap: 8px; }
 }
 @media (max-height: 795px) and (min-width: 781px) {
   .board .stage-bar { padding-block: 9px; }
@@ -486,9 +516,10 @@
   .team { gap: 3px; padding: 8px; }
   .team-row { display: flex; align-items: center; gap: 4px; padding: 7px 6px; justify-content: space-between; }
   .team-row:not(:first-child)::before { content: none; }
-  .player-id { min-width: 0; --size: 34px; gap: 7px; }
+  .player-id { --size: 34px; gap: 7px; }
   .player-name b { font-size: 13px; }
   .player-name small { font-size: 11px; gap: 2px; white-space: nowrap; }
+  .player-name small.withdrawn { padding: 0 3px; }
   .player-name small svg { width: 10px; }
   .player-loot { flex-direction: column; align-items: flex-start; margin: 0; gap: 2px; }
   .player-loot b { font-size: 15px; }
@@ -502,6 +533,8 @@
   .team-row { padding-inline: 3px; }
   .player-id { --size: 28px; gap: 4px; }
   .player-name small { font-size: 10px; }
+  .player-name small.withdrawn { padding-inline: 2px; }
+  .withdrawn svg { display: none; }
   .player-loot b { font-size: 13px; }
   .retrieved { font-size: 10px; padding: 2px 3px; }
 }

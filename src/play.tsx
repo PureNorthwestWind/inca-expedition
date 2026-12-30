@@ -1,7 +1,7 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import {
   ArrowRight, Backpack, Bot, Check, CirclePlus, Clock3, Copy, Crown, Footprints,
-  Gem, History, House, LogIn, MapPinned, Plus, RotateCcw, Share2, Skull, Sparkles, Sun, Tent, Trophy, Users, X,
+  Gem, History, House, LogIn, MapPinned, Plus, RotateCcw, Share2, Skull, Sparkles, Sun, Tent, Users, X,
 } from 'lucide-react'
 import {
   CARDS, HAZARDS, KINDS, MAX_PLAYERS, STAGES, TREASURE_DECK, TURN_SECONDS, copiesInPlay, isHazard,
@@ -9,9 +9,10 @@ import {
 } from '../shared/game'
 import { copy, type Send } from './session'
 import { type ShowCard } from './modals'
-import { Avatar, Button, Card, Modal, Ornament } from './ui'
+import { Avatar, Button, Card, Modal, Ornament, RoundSelect } from './ui'
 import { Route } from './route'
 import { GemFlights } from './gems'
+import { Awards, type Placement } from './awards'
 import { isTransfer, tableView, useLossProgress, usePlayback, type Playback } from './playback'
 
 type RoomProps = { view: View; send: Send; pending: boolean }
@@ -51,9 +52,13 @@ export function Lobby({ view, send, pending, invite, notice }: RoomProps & {
         </div> : <button className="seat empty" key={i} onClick={invite}><Plus /><small>邀请好友</small></button>
       })}
     </div>
-    {host ? <Button disabled={pending || online < 2} onClick={() => send({ type: 'start' })}>
-      <Footprints />开始探险
-    </Button> : <p>等待房主开始探险…</p>}
+    <div className="lobby-actions">
+      <RoundSelect value={view.totalRounds} pending={pending}
+        onChange={host ? totalRounds => send({ type: 'setRounds', totalRounds }) : undefined} />
+      {host ? <Button disabled={pending || online < 2} onClick={() => send({ type: 'start' })}>
+        <Footprints />开始探险
+      </Button> : <p>等待房主开始探险…</p>}
+    </div>
     {host && <p className="hint">{online < 2 ? '至少需要 2 人，邀请好友或添加电脑即可开始' : '所有人到齐后就可以开始了'}</p>}
   </div>
   {removing && <Modal title="移除成员" onClose={() => setRemoving(null)}>
@@ -170,21 +175,55 @@ export function Table(props: PlayProps & { home: () => void }) {
   return <Expedition key={view.stage} {...props} view={view} me={me} frame={frame} />
 }
 
+// Equal grid slots let us recover the previous positions at the current screen
+// width, including moves between rows on a phone. Never reorder the route party.
+function useRosterMotion(order: string) {
+  const team = useRef<HTMLElement>(null)
+  const previous = useRef<string[]>([])
+  useLayoutEffect(() => {
+    const old = previous.current
+    const ids = order.split(',')
+    previous.current = ids
+    if (!old.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const rows = Array.from(team.current!.querySelectorAll<HTMLElement>('.team-row'))
+    const slots = rows.map(row => ({ x: row.offsetLeft, y: row.offsetTop }))
+    const moves: Animation[] = []
+    rows.forEach((row, i) => {
+      const from = old.indexOf(ids[i])
+      if (!slots[from] || from === i) return
+      const dx = slots[from].x - slots[i].x
+      const dy = slots[from].y - slots[i].y
+      const rising = from > i
+      const zIndex = rising ? 2 : 1
+      moves.push(row.animate([
+        { transform: `translate(${dx}px, ${dy}px)`, zIndex },
+        { transform: `translate(${dx * .5}px, ${dy * .5 + (rising ? -9 : 7)}px) scale(${rising ? 1.02 : .95})`,
+          offset: .5, backgroundColor: rising ? '#153c30' : '#071c18' },
+        { transform: 'none', zIndex },
+      ], { delay: 140, duration: 440, easing: 'ease-in-out', fill: 'backwards' }))
+    })
+    return () => moves.forEach(move => move.cancel())
+  }, [order])
+  return team
+}
+
+function byScore(a: Player, b: Player) { return b.score - a.score }
+
 function Expedition(props: PlayProps & { frame: Playback }) {
   const { view, me, frame, inspect } = props
   const beat = frame.beats[0]
   const loss = useLossProgress(beat === 'loss')
   const bag = (p: Player) => p.state === 'lost' && !p.left ? Math.ceil(p.lost * (1 - loss)) : p.bag
-  const team = view.players.length
+  const roster = view.players.toSorted(byScore)
+  const team = roster.length
+  const teamRef = useRosterMotion(roster.map(p => p.id).join(','))
   const status = (p: Player) => {
     if (p.left) return '已离开'
     if (!p.online) return '已断线'
     if (frame.leaving.includes(p.id)) {
       if (beat === 'collect') return '收取宝石'
       if (beat === 'retreat') return '回营中'
-      if (beat === 'bank' && !frame.landed) return '存入营地'
     }
-    if (p.state === 'safe') return '已回营'
     if (p.state === 'lost') return beat === 'loss' ? '背包清空' : '遭遇灾难'
     if (beat === 'share') return '分配宝石'
     if (beat) return '探索中'
@@ -200,7 +239,7 @@ function Expedition(props: PlayProps & { frame: Playback }) {
     data-landed={frame.landed || undefined}>
     <div className="panel stage-bar">
       <div className="stage">
-        <MapPinned /><div><small>{view.solo ? '单人练习' : `房间 ${view.code}`} · 远征 {view.stage} / {STAGES.length}</small><h2>{STAGES[view.stage - 1]}</h2></div>
+        <MapPinned /><div><small>{view.solo ? '单人练习' : `房间 ${view.code}`} · 远征 {view.stage} / {view.totalRounds}</small><h2>{STAGES[view.stage - 1]}</h2></div>
       </div>
       <button className="danger-strip" disabled={!!view.disaster} aria-label="查看本轮灾难" onClick={() => showDetails(true)}>
         <span>本轮灾难</span>
@@ -238,14 +277,18 @@ function Expedition(props: PlayProps & { frame: Playback }) {
       </Route>
       <Decisions {...props} />
     </div>
-    <aside className="panel team" aria-label="探险队" style={{ '--players': team } as CSSProperties} data-members={team}>
-      {view.players.map(p => <div key={p.id} data-player={p.id} data-state={p.state}
+    <aside ref={teamRef} className="panel team" aria-label="探险队，按已得分数从高到低排列" style={{ '--players': team } as CSSProperties} data-members={team}>
+      {roster.map(p => <div key={p.id} data-player={p.id} data-state={p.state}
         data-receiving={(beat === 'share' ? p.state === 'active' : frame.leaving.includes(p.id)) || undefined}
         className={`team-row ${p.id === view.me ? 'mine' : ''}`}>
         <div className="player-id"><Avatar index={p.avatar} />
-          <div className="player-name"><b>{p.name}</b><small>
-            {p.bot && <Bot size={13} />}{p.id === view.me ? '你 · ' : ''}{status(p)}
-          </small></div>
+          <div className="player-name"><b title={p.name}>{p.name}</b>
+            {p.state === 'safe' ? <small className="withdrawn" title={p.online ? '已安全返回营地' : '已撤离 · 已断线'}>
+              {p.id === view.me ? '你' : <Check size={12} strokeWidth={3} />}已撤离
+            </small> : <small>
+              {p.bot && <Bot size={13} />}{p.id === view.me ? '你 · ' : ''}{status(p)}
+            </small>}
+          </div>
         </div>
         <div className="player-loot">
           <span className="bag-slot" title="背包" aria-label={`背包 ${bag(p)}`}><Backpack size={15} /><b className="bag-value">{bag(p)}</b></span>
@@ -259,17 +302,9 @@ function Expedition(props: PlayProps & { frame: Playback }) {
   </div>
 }
 
-function Standings({ view, send, me, pending, home, inspect }: PlayProps & { home: () => void }) {
-  const finished = view.phase === 'finished'
-  const host = view.me === view.host
-  const ranking = view.players.filter(p => !p.left).sort((a, b) => b.score - a.score)
-  const canReplay = ranking.filter(p => p.online).length >= 2
-  const [log, openLog] = useState(false)
+function RoundSummary({ view, me, inspect, ranking }: Pick<PlayProps, 'view' | 'me' | 'inspect'> & { ranking: Placement[] }) {
   const last = view.disaster
-  return <section className="panel results">
-    {finished ? <Trophy className="result-icon" /> : <Sparkles className="result-icon" />}
-    <Ornament><h2>{finished ? '远征排行榜' : `第 ${view.stage} 次远征结束`}</h2></Ornament>
-    {finished && <p>{ranking.filter(p => p.score === ranking[0].score).map(p => p.name).join('、')} 获得胜利！</p>}
+  return <>
     {last ? <div className="last-hazard">
       <div className="pair">
         <Card id={last} />
@@ -280,13 +315,12 @@ function Standings({ view, send, me, pending, home, inspect }: PlayProps & { hom
           me.lost ? `你丢失了背包中的 ${me.lost} 颗宝石。` : '你的背包是空的，本轮未得分。'}
         <small>移除 1 张{CARDS[last].label}，本局还剩 {copiesInPlay(view, last)} 张</small>
       </p>
-    </div> : !finished && <p>全队已返回营地</p>}
+    </div> : <p>全队已返回营地</p>}
     <div className="ranks">
       <div><span>排名</span><span>探险家</span><span>神器</span><span>本轮</span><span>总分</span></div>
-      {ranking.map(p => {
-        const rank = ranking.findIndex(other => other.score === p.score) + 1
+      {ranking.map(({ player: p, rank }) => {
         return <div key={p.id} className={view.me === p.id ? 'mine' : ''}>
-          <span>{rank === 1 ? <Crown size={20} /> : rank}</span>
+          <span>{rank === 1 ? <Crown size={20} aria-label="第 1 名" /> : rank}</span>
           <span><Avatar index={p.avatar} /><b>{p.name}{p.id === view.me ? ' (你)' : ''}</b></span>
           <span className="banked-relics">{p.relics.length ? p.relics.map(id =>
             <button key={id} title={`${CARDS[id].name} · ${CARDS[id].value} 分`} onClick={() => inspect(id)}>
@@ -296,8 +330,32 @@ function Standings({ view, send, me, pending, home, inspect }: PlayProps & { hom
         </div>
       })}
     </div>
-    <button className="results-log" onClick={() => openLog(true)}><History size={16} /> 查看本轮记录</button>
-    {log && <Modal title="远征记录" onClose={() => openLog(false)}><Log view={view} /></Modal>}
+  </>
+}
+
+function Standings({ view, send, me, pending, home, inspect }: PlayProps & { home: () => void }) {
+  const finished = view.phase === 'finished'
+  const host = view.me === view.host
+  const players = view.players.filter(p => !p.left).sort(byScore)
+  const ranking = players.map(player => ({
+    player, rank: players.findIndex(other => other.score === player.score) + 1,
+  }))
+  const canReplay = players.filter(p => p.online).length >= 2
+  const [log, openLog] = useState(false)
+  const summary = <RoundSummary {...{ view, me, inspect, ranking }} />
+  return <section className={finished ? 'panel results finale' : 'panel results'}>
+    {finished ? <Awards ranking={ranking} me={me.id} rounds={view.totalRounds} /> : <>
+      <Sparkles className="result-icon" />
+      <Ornament><h2>第 {view.stage} 次远征结束</h2></Ornament>
+      {summary}
+    </>}
+    <button className="results-log" onClick={() => openLog(true)}><History size={16} />
+      {finished ? '查看末轮明细与记录' : '查看本轮记录'}
+    </button>
+    {log && <Modal title={finished ? '末轮明细' : '远征记录'} wide={finished} onClose={() => openLog(false)}>
+      {finished && <div className="last-round">{summary}<h3>远征记录</h3></div>}
+      <Log view={view} />
+    </Modal>}
     {host ? <div className="result-actions">
       {finished && <Button variant="jade" onClick={() => view.solo ? home() : send({ type: 'lobby' })}>
         {view.solo ? <House /> : <LogIn />}{view.solo ? '返回首页' : '返回房间'}
