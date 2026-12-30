@@ -5,7 +5,7 @@ import { BookOpen, CircleAlert, Compass, LogIn, LogOut, Maximize, Minimize, Penc
 import { type CardId, type Profile } from '../shared/game'
 import { Avatar, Button, Card, Ornament } from './ui'
 import { ConfirmLeave, Details, Gallery, Invite, JoinModal, ProfileModal, Rules } from './modals'
-import { effect, getProfile, saveProfile, useGame } from './session'
+import { effect, getProfile, needsName, saveProfile, useGame } from './session'
 import { Lobby, Table } from './play'
 import './base.css'
 import './home.css'
@@ -14,7 +14,7 @@ import './table.css'
 import './route.css'
 import './gems.css'
 
-type Popup = 'profile' | 'rules' | 'gallery' | 'join' | 'exit' | 'invite' | null
+type Popup = 'profile' | 'rules' | 'gallery' | 'join' | 'create' | 'exit' | 'invite' | null
 const inviteCode = new URLSearchParams(location.search).get('room')?.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0,4) ?? ''
 
 function Scene() {
@@ -42,7 +42,9 @@ function App() {
   }, [])
   const { view, send, pending, status } = useGame(notice)
   const me = view?.players.find(p => p.id === view.me)
+  const requireName = needsName(profile)
   function close() { show(null); setMessage('') }
+  function remember(p: Profile) { saveProfile(p); setProfile(p) }
 
   useEffect(() => {
     if (['localhost', '127.0.0.1'].includes(location.hostname)) {
@@ -107,7 +109,7 @@ function App() {
             <Card key={id} id={id} hero onClick={() => inspect(id)} />)}
         </div>
         <div className="home-actions">
-          <Button disabled={pending} onClick={() => send({ type: 'create', profile })}><Plus strokeWidth={3} />创建房间</Button>
+          <Button disabled={pending} onClick={() => requireName ? show('create') : void send({ type: 'create', profile })}><Plus strokeWidth={3} />创建房间</Button>
           <Button disabled={pending} variant="jade" onClick={() => show('join')}><LogIn strokeWidth={2.5} />加入房间</Button>
         </div>
         <Ornament className="practice">
@@ -120,9 +122,13 @@ function App() {
       {view.phase !== 'lobby' && <Table {...{ view, send, me, inspect, pending }} home={() => send({ type: 'leave' })} />}
     </main>}
     {popup === 'profile' && <ProfileModal initial={profile} close={close} save={(p: Profile) => {
-      saveProfile(p); setProfile(p); close()
+      remember(p); close()
     }} />}
-    {popup === 'join' && <JoinModal initial={inviteCode} {...{ profile, pending, send, close }} />}
+    {popup === 'create' && <ProfileModal title="创建房间" action="创建房间" note="进入房间前，请先设置你的探险家昵称" pending={pending}
+      initial={{ ...profile, name: '' }} close={close} save={async p => {
+        if (await send({ type: 'create', profile: p })) { remember(p); close() }
+      }} />}
+    {popup === 'join' && <JoinModal initial={inviteCode} requireName={requireName} save={remember} {...{ profile, pending, send, close }} />}
     {popup === 'rules' && <Rules close={close} />}
     {popup === 'gallery' && <Gallery {...{ close, inspect }} />}
     {popup === 'exit' && view && <ConfirmLeave close={close} playing={view.phase === 'playing' || view.phase === 'roundEnd'}

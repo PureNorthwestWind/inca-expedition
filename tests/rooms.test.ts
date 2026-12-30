@@ -102,6 +102,28 @@ test('private simultaneous turns, reconnect, host handoff, finish and return to 
   assert.ok((await c.act({ type: 'join', code, profile })).error)
 })
 
+test('host can remove a member from the waiting room and the removed seat is closed', async t => {
+  const client = await setup(t)
+  const host = await client()
+  const guest = await client()
+  const late = await client()
+  const { code } = await host.act({ type: 'create', profile })
+  const joined = await guest.act({ type: 'join', code: code!, profile })
+  await host.wait(v => v.players.length === 2)
+  const guestId = guest.view.me
+  const hostId = host.view.me
+  assert.equal(host.view.host, hostId)
+  assert.ok((await guest.act({ type: 'kick', id: hostId })).error)
+  assert.ok((await host.act({ type: 'kick', id: hostId })).error)
+  const kicked = new Promise<void>(resolve => guest.socket.once('kicked', () => resolve()))
+  assert.deepEqual(await host.act({ type: 'kick', id: guestId }), {})
+  await kicked
+  await host.wait(v => v.players.length === 1)
+  assert.ok(!host.view.players.some(p => p.id === guestId))
+  assert.ok((await late.act({ type: 'resume', code: code!, token: joined.token! })).error)
+  assert.ok((await guest.act({ type: 'leave' })).error)
+})
+
 test('room limit, adding and removing bots, and private solo practice', async t => {
   const client = await setup(t, ['pearls', 'spider'])
   const host = await client()

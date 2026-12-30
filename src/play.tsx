@@ -23,7 +23,9 @@ export function Lobby({ view, send, pending, invite, notice }: RoomProps & {
   const host = view.me === view.host
   const online = view.players.filter(p => p.online).length
   const full = view.players.length >= MAX_PLAYERS
-  return <div className="panel lobby">
+  const [removing, setRemoving] = useState<Player | null>(null)
+  return <>
+  <div className="panel lobby">
     <Ornament><h2>探险营地</h2></Ornament>
     <div className="room-code">
       <span>房间号</span>
@@ -45,6 +47,7 @@ export function Lobby({ view, send, pending, invite, notice }: RoomProps & {
           <small>{p.id === view.host && <Crown size={14} />}{p.bot && <Bot size={15} />}
             {!p.online ? '离线' : p.bot ? '电脑' : p.id === view.host ? '房主' : '已加入'}{p.id === view.me && ' · 你'}</small>
           {p.bot && host && <button className="remove" aria-label={`移除${p.name}`} onClick={() => send({ type: 'removeBot', id: p.id })}><X size={16} /></button>}
+          {!p.bot && host && p.id !== view.me && <button className="remove" title={`移除${p.name}`} aria-label={`移除${p.name}`} onClick={() => setRemoving(p)}><X size={16} /></button>}
         </div> : <button className="seat empty" key={i} onClick={invite}><Plus /><small>邀请好友</small></button>
       })}
     </div>
@@ -53,6 +56,16 @@ export function Lobby({ view, send, pending, invite, notice }: RoomProps & {
     </Button> : <p>等待房主开始探险…</p>}
     {host && <p className="hint">{online < 2 ? '至少需要 2 人，邀请好友或添加电脑即可开始' : '所有人到齐后就可以开始了'}</p>}
   </div>
+  {removing && <Modal title="移除成员" onClose={() => setRemoving(null)}>
+    <p className="leave-note">确定要把「{removing.name}」移出房间吗？被移除的玩家会返回首页。</p>
+    <div className="dual">
+      <Button variant="jade" onClick={() => setRemoving(null)}>留下</Button>
+      <Button disabled={pending} onClick={async () => {
+        if (await send({ type: 'kick', id: removing.id })) setRemoving(null)
+      }}>移除<ArrowRight /></Button>
+    </div>
+  </Modal>}
+  </>
 }
 
 function Clock({ deadline }: { deadline: number }) {

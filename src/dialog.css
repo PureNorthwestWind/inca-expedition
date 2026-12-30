@@ -55,7 +55,9 @@ dialog ~ dialog::backdrop { backdrop-filter: blur(3px); }
 .text-field input { width: 100%; flex: 1; min-width: 0; background: none; border: none; outline: none; font-size: 16px; }
 .text-field button { color: var(--gold); }
 .join, .invite, .detail, .leave-note { text-align: center; }
-.join p { color: #d9dfca; }
+.join p, .profile-note { color: #d9dfca; }
+.profile-note { text-align: center; margin: 0 0 16px; font-size: 14px; }
+.join .text-field { margin: 8px 0 18px; }
 .code-entry { position: relative; display: flex; justify-content: center; gap: 12px; margin: 25px 0 30px; cursor: text; }
 .code-entry input { position: absolute; inset: 0; width: 100%; font-size: 18px; opacity: 0; cursor: text; }
 .code-entry span {

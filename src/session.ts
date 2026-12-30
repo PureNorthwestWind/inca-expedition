@@ -13,6 +13,12 @@ export function getProfile(): Profile {
   return { name: '探险家' + Math.floor(1000 + 9000 * Math.random()), avatar: 0 }
 }
 
+// The auto-generated name is only a placeholder. Ask for a real nickname before
+// a new player enters a room, while players who already renamed keep their name.
+export function needsName(profile: Profile) {
+  return /^探险家\d{4}$/.test(profile.name)
+}
+
 export function saveProfile(profile: Profile) {
   localStorage.setItem(PROFILE, JSON.stringify(profile))
 }
@@ -54,6 +60,10 @@ export function useGame(notice: (text: string) => void) {
     socket.on('replaced', () => {
       forget()
       notice('你的座位已在另一个页面打开')
+    })
+    socket.on('kicked', () => {
+      forget()
+      notice('你已被房主移出房间')
     })
     socket.on('view', data => {
       // Render the server's countdown even when the player's clock is ahead or behind.

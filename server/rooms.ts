@@ -152,6 +152,17 @@ export function attachRooms(http: HttpServer, deal = expeditionDeck) {
         memberships.delete(socket)
         removePlayer(room, seat.player)
         if (!room.seats.size) rooms.delete(room.code)
+      } else if (action.type === 'kick') {
+        if (seat.player.id !== room.host) throw new Error('只有房主可以执行此操作')
+        if (room.board.phase !== 'lobby') throw new Error('只能在大厅移除成员')
+        if (action.id === room.host) throw new Error('不能移除房主')
+        const target = room.seats.get(action.id)
+        if (!target) throw new Error('该成员已离开房间')
+        if (target.socket) {
+          memberships.delete(target.socket)
+          target.socket.emit('kicked')
+        }
+        removePlayer(room, target.player)
       } else {
         processAction(room, seat.player, action, deal)
       }

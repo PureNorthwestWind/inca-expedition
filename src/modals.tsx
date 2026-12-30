@@ -10,40 +10,59 @@ import { Avatar, Button, Card, Modal } from './ui'
 type Close = { close: () => void }
 export type ShowCard = (id: CardId) => void
 
-export function ProfileModal({ initial, save, close }: Close & { initial: Profile; save: (p: Profile) => void }) {
+export function ProfileModal({ initial, save, close, title = '探险家档案', action = '保存档案', note, pending = false }: Close & {
+  initial: Profile; save: (p: Profile) => void | Promise<void>; title?: string; action?: string; note?: string; pending?: boolean
+}) {
   const [avatar, pick] = useState(initial.avatar)
   const [value, edit] = useState(initial.name)
-  return <Modal title="探险家档案" onClose={close}>
-    <form onSubmit={e => { e.preventDefault(); if (value.trim()) save({ name: value.trim(), avatar }) }}>
+  return <Modal title={title} onClose={close}>
+    <form onSubmit={e => { e.preventDefault(); if (!pending && value.trim()) void save({ name: value.trim(), avatar }) }}>
+      {note && <p className="profile-note">{note}</p>}
       <div className="avatars">{AVATARS.map((name, i) =>
         <button key={i} type="button" onClick={() => pick(i)} aria-label={name} aria-pressed={avatar === i}>
           <Avatar index={i} />{avatar === i && <Check size={18} />}
         </button>)}</div>
       <label htmlFor="nickname">探险家昵称</label>
       <div className="text-field">
-        <input id="nickname" maxLength={10} value={value} onChange={e => edit(e.target.value)} placeholder="输入你的昵称" autoComplete="off" />
+        <input id="nickname" maxLength={10} value={value} onChange={e => edit(e.target.value)} placeholder="输入你的昵称" autoComplete="off" autoFocus={!initial.name} />
         <button type="button" aria-label="随机昵称" onClick={() => edit(AVATARS[avatar] + Math.floor(Math.random() * 900 + 100))}><Shuffle size={18} /></button>
       </div>
-      <Button disabled={!value.trim()}>保存档案</Button>
+      <Button disabled={!value.trim() || pending}>{action}</Button>
     </form>
   </Modal>
 }
 
-export function JoinModal({ initial, profile, pending, send, close }: Close & {
-  initial: string; profile: Profile; pending: boolean; send: Send
+export function JoinModal({ initial, profile, pending, send, close, requireName, save }: Close & {
+  initial: string; profile: Profile; pending: boolean; send: Send; requireName: boolean; save: (p: Profile) => void
 }) {
   const [code, set] = useState(initial)
+  const [name, setName] = useState(requireName ? '' : profile.name)
   const [error, showError] = useState('')
   return <Modal title="加入房间" onClose={close}>
     <form className="join" onSubmit={async e => {
       e.preventDefault()
+      const trimmed = name.trim()
+      if (requireName && (!trimmed || [...trimmed].length > 10)) return showError('请输入 1 到 10 个字的昵称')
       if (code.length !== 4) return showError('请输入完整的四位房间号')
-      if (await send({ type: 'join', code, profile })) close()
+      const next = requireName ? { ...profile, name: trimmed } : profile
+      if (await send({ type: 'join', code, profile: next })) {
+        if (requireName) save(next)
+        close()
+      }
     }}>
-      <p>请输入好友分享的四位房间号</p>
+      <p>{requireName ? '进入房间前，请先设置你的昵称，再输入好友分享的四位房间号' : '请输入好友分享的四位房间号'}</p>
+      {requireName && <>
+        <label htmlFor="join-nickname">探险家昵称</label>
+        <div className="text-field">
+          <input id="join-nickname" maxLength={10} value={name} onChange={e => {
+            setName(e.target.value)
+            showError('')
+          }} placeholder="输入你的昵称" autoComplete="off" autoFocus />
+        </div>
+      </>}
       <label className="code-entry">
         {Array.from({ length: 4 }, (_, i) => <span key={i} className={i === code.length ? 'cursor' : ''}>{code[i]}</span>)}
-        <input autoFocus aria-label="四位房间号" inputMode="text" autoComplete="off" autoCapitalize="characters"
+        <input autoFocus={!requireName} aria-label="四位房间号" inputMode="text" autoComplete="off" autoCapitalize="characters"
           value={code} onChange={e => {
             set(e.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 4))
             showError('')

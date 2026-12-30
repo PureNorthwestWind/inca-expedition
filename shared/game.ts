@@ -136,11 +136,11 @@ export type Action =
   | { type: 'join'; code: string; profile: Profile }
   | { type: 'resume'; code: string; token: string }
   | { type: 'addBot' | 'start' | 'next' | 'replay' | 'lobby' | 'leave' }
-  | { type: 'removeBot'; id: string }
+  | { type: 'removeBot' | 'kick'; id: string }
   | { type: 'choose'; turn: number; choice: Choice }
 export type Result = { error?: string; token?: string; code?: string }
 export type ToServer = { action: (request: Action, reply: (result: Result) => void) => void }
-export type ToClient = { view: (data: View) => void; replaced: () => void }
+export type ToClient = { view: (data: View) => void; replaced: () => void; kicked: () => void }
 
 // Uses public information only. Removed cards stay out until the game is reset.
 export function copiesInPlay(board: Board, id: HazardId) {
