@@ -32,7 +32,12 @@ export function collectTrail(gems: readonly number[], campers: number) {
   }
   return { each, remaining, trail: total - each * campers }
 }
-export const STAGES = ['云雾石阶', '月影神庙', '翡翠深谷', '神鹰之巅', '日轮圣殿']
+export const DEFAULT_ROUNDS = 5
+export const STAGES = [
+  '云雾石阶', '月影神庙', '翡翠深谷', '神鹰之巅', '日轮圣殿',
+  '星辉古道', '黑曜石窟', '金豹祭坛', '天际悬桥', '黄金之城',
+]
+export const MAX_ROUNDS = STAGES.length
 export const TREASURE_COPIES = 3
 export const HAZARD_COPIES = 3
 export const KINDS = { treasure: '宝藏卡', relic: '神器卡', hazard: '灾难卡' }
@@ -82,7 +87,7 @@ export const TREASURE_DECK = Object.freeze(
   TREASURES.flatMap(id => Array.from({ length: TREASURE_COPIES }, () => id))
 )
 export const HAZARDS = Object.keys(hazards) as HazardId[]
-// Both the deal and the gallery use this order. One new relic enters per expedition.
+// Introduce each relic once, in the order shown in the gallery.
 export const RELICS = (Object.keys(relics) as RelicId[]).sort((a, b) => relics[a].value - relics[b].value)
 export const CARD_IDS = [...TREASURES, ...HAZARDS, ...RELICS]
 export function isHazard(id: CardId): id is HazardId { return CARDS[id].kind === 'hazard' }
@@ -107,6 +112,7 @@ export type Player = Profile & {
 }
 export type Board = {
   phase: Phase
+  totalRounds: number
   stage: number
   deckSize: number
   removedHazards: HazardId[]
@@ -132,7 +138,9 @@ export type View = Board & {
   players: Player[]
 }
 export type Action =
-  | { type: 'create' | 'practice'; profile: Profile }
+  | { type: 'create'; profile: Profile }
+  | { type: 'practice'; profile: Profile; totalRounds?: number }
+  | { type: 'setRounds'; totalRounds: number }
   | { type: 'join'; code: string; profile: Profile }
   | { type: 'resume'; code: string; token: string }
   | { type: 'addBot' | 'start' | 'next' | 'replay' | 'lobby' | 'leave' }
