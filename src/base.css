@@ -1,0 +1,287 @@
+@font-face {
+  font-family: TempleSong;
+  src: local("Noto Serif SC Bold"), local("Noto Serif SC"), local("STZhongsong");
+  font-weight: 500 900;
+  font-display: swap;
+}
+:root {
+  font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+  --song: TempleSong, "Noto Serif SC", "Songti SC", STZhongsong, SimSun, serif;
+  --cream: #fff1ce;
+  --gold: #f6cf80;
+  --text: #d7dfce;
+  --faint: #aabbaa;
+  --rule: #daa45a42;
+  --green: #86e0b7;
+  --dark: #0b201b;
+  color: var(--cream);
+  background: #041612;
+  font-synthesis: weight;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body, h1, h2, h3, p, ol, ul { margin: 0; }
+body { min-width: 300px; }
+button, input { font: inherit; color: inherit; }
+button {
+  padding: 0;
+  border: none;
+  background: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5em;
+  cursor: pointer;
+  transition: transform .18s ease, filter .18s ease, background-color .18s, color .18s, border-color .18s;
+  user-select: none;
+  touch-action: manipulation;
+}
+button:disabled { cursor: default; opacity: .55; }
+button:focus-visible, input:focus-visible { outline: 2px solid #ffe498; outline-offset: 4px; }
+button > svg { flex: none; }
+img { display: block; user-select: none; }
+h2 { font: 800 27px/1.45 var(--song); letter-spacing: .1em; padding-left: .1em; color: var(--gold); }
+h3 { font: 800 19px/1.6 var(--song); color: var(--gold); }
+p { color: var(--text); font-size: 15px; line-height: 1.85; }
+small { font-size: 13px; color: var(--faint); }
+::selection { background: #976417; color: white; }
+.app { min-height: 100vh; min-height: 100dvh; isolation: isolate; }
+.ornament { display: flex; align-items: center; justify-content: center; gap: 16px; }
+.ornament > i {
+  display: block;
+  width: 76px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, currentColor 86%, transparent 88%);
+  color: #e2ac55;
+  position: relative;
+}
+.ornament > i:after, .ornament > i:before {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  transform: translateY(-50%) rotate(45deg);
+  background: currentColor;
+}
+.ornament > i:before { width: 3px; height: 3px; right: 11px; }
+.ornament > i:last-child { transform: scaleX(-1); }
+.avatar {
+  flex: none;
+  display: inline-grid;
+  width: var(--size, 48px);
+  aspect-ratio: 1;
+  background: linear-gradient(135deg, #a05c22 1%, #fff0b2 30%, #bc7533 61%, #ffde91 82%, #6e3b17);
+  padding: 2px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px #442512, 0 2px 6px #0006;
+}
+.avatar > span {
+  background: url('/art/portraits.webp') no-repeat;
+  background-size: 400% 200%;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px #20180bbb;
+}
+.round, .nav {
+  height: var(--nav-h, 42px);
+  color: #f9dda1;
+  background: linear-gradient(155deg, #17332dd9, #061612e6);
+  box-shadow: inset 0 1px 3px #ffdfa11a, 0 2px 8px #0004;
+  border: 1px solid #d5b36a91;
+}
+.round { width: var(--nav-h, 42px); border-radius: 50%; flex: none; }
+.round:hover, .nav:hover, .gallery-tabs button:hover {
+  color: #fff2cd; background: #204639ed; border-color: #ffe29c;
+}
+.round:active, .nav:active { transform: scale(.96); }
+.nav { border-radius: 9px; padding: 0 17px; font-size: 15px; font-weight: 600; letter-spacing: .06em; }
+.nav svg, .round svg { width: 1.3rem; height: 1.3rem; stroke-width: 1.85; }
+.nav-line { height: 24px; width: 1px; background: #f7da9159; margin: 0 4px; }
+
+/* Bevels on the action pieces are separate from the surface that lights on hover. */
+.carved {
+  --cut: polygon(0 11px,11px 0,calc(100% - 11px) 0,100% 11px,100% calc(100% - 11px),calc(100% - 11px) 100%,11px 100%,0 calc(100% - 11px));
+  --bevel: linear-gradient(177deg, #fff8ac, #faaf33 36%, #985117 66%, #6b360e);
+  --face: linear-gradient(175deg, #ffde78, #ffc046 46%, #ec9021 100%);
+  --edge: #9a560f;
+  --ink: #411f09;
+  --shimmer: #ffffc9;
+  --glow: #ffdb792e;
+  --deco: #9e5c14;
+  display: grid;
+  position: relative;
+  font: 800 19px/1.2 var(--song);
+  letter-spacing: .11em;
+  color: var(--ink);
+  width: 100%;
+  height: 54px;
+  padding: 2px 2px 5px;
+  gap: 0;
+  filter: drop-shadow(0 2px 1px #171000) drop-shadow(0 6px 11px #0007);
+  text-shadow: 0 1px 1px var(--shimmer);
+}
+.carved.jade {
+  --bevel: linear-gradient(163deg, #fcda74, #ffdb8c 35%, #bf8638 68%, #674618);
+  --face: linear-gradient(175deg, #20806b, #10604f 47%, #083e36 96%);
+  --edge: #022c25;
+  --shimmer: #90edc844;
+  --glow: #50d6a511;
+  --ink: #ffebaf;
+  --deco: #edc878;
+  text-shadow: 0 2px 2px #02231d;
+}
+.carved:before, .surface, .surface:before, .surface:after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  clip-path: var(--cut);
+}
+.carved:before { background: var(--bevel); }
+.surface {
+  inset: 2px 2px 4px;
+  display: grid;
+  place-items: center;
+  box-shadow: inset 0 2px 1px var(--shimmer), inset 0 -2px 2px var(--edge);
+  background: var(--face);
+}
+.surface:before {
+  background: linear-gradient(118deg, transparent 19%, #fff4bb19 19%, #fff4bb0f 29%, transparent 29%, transparent 66%, #fff4bb10 66%, transparent 75%),
+    radial-gradient(85% 110% at 50% -25%, var(--shimmer), transparent), url('/grain.svg');
+  opacity: .8;
+}
+.surface:after {
+  inset: 4px 5px;
+  border-block: 1px solid var(--deco);
+  opacity: .72;
+}
+.button-label { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: .45em; }
+.button-label svg { width: 1.13em; height: 1.13em; stroke-width: 2.45; }
+.corner {
+  position: absolute;
+  width: .38em;
+  height: .38em;
+  left: .62em;
+  border: 1px solid var(--deco);
+  transform: rotate(45deg);
+}
+.corner:nth-of-type(2) { left: auto; right: .62em; }
+.corner:before { position: absolute; content: ""; inset: 1px; background-color: var(--deco); }
+@media (hover: hover) {
+  .carved:enabled:hover {
+    filter: brightness(1.12) drop-shadow(0 3px 1px #341900) drop-shadow(0 2px 12px var(--glow));
+    transform: translateY(-3px);
+  }
+}
+.carved:enabled:active { transform: translateY(2px) scale(.99); }
+.dual { display: flex; width: 100%; gap: 16px; }
+.dual .carved { flex: 1; }
+
+.game-card {
+  --bezel: #35200c;
+  --plate: #331905;
+  --trim: #ffda75;
+  --frame: linear-gradient(140deg, #fff3a2 3%, #e4a439 19%, #95541a 34%, #fff0a2 54%, #e89929 77%, #b06920 90%, #ffe988);
+  --badge: #722e09;
+  --text-color: #ffe5a0;
+  width: 100%;
+  aspect-ratio: 2/3;
+  display: block;
+  position: relative;
+  container-type: inline-size;
+  border-radius: 8% / 5.33%;
+  filter: drop-shadow(0 4px 3px #0008);
+}
+.game-card.treasure {
+  --bezel: #0a3627;
+  --plate: #062b1c;
+  --trim: #a8f8ba;
+  --frame: linear-gradient(140deg,#b8facc,#39a86a 25%,#177151 34%,#bafabf 55%,#32915b 80%,#a4d383);
+  --badge: #063d2a;
+  --text-color: #daffdc;
+}
+.game-card.hazard {
+  --bezel: #49160d;
+  --plate: #360c0b;
+  --trim: #ffb36a;
+  --frame: linear-gradient(140deg,#ffd081,#f2693d 20%,#752014 38%,#ffb363 55%,#be3d20 79%,#ff925e);
+  --badge: #701511;
+  --text-color: #ffe0b3;
+}
+.game-card .card-surface, .card-surface:before, .card-surface:after, .card-surface > img, .engraving {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+.card-surface {
+  overflow: hidden;
+  background: var(--frame);
+  box-shadow: inset 0 0 0 .7cqw #2c120d, inset 0 0 0 1.15cqw var(--trim);
+}
+.card-surface:before {
+  content: "";
+  inset: 2.1%;
+  top: 1.4%;
+  width: 95.8%;
+  height: 97.2%;
+  border-radius: 6% / 4%;
+  background-color: var(--bezel);
+}
+.card-surface > img {
+  width: 92%;
+  height: 92%;
+  top: 2.8%;
+  left: 4%;
+  object-fit: cover;
+  object-position: 50% 20%;
+}
+.card-surface:after {
+  content: "";
+  border-radius: 5%/3%;
+  background: linear-gradient(180deg, #08090322, transparent 20%, transparent 52%, #06080019 66%, var(--plate) 90%);
+  inset: 3.8%;
+  top: 2.4%;
+  width: 92.4%;
+  height: 95.2%;
+  box-shadow: inset 0 0 11cqw #190a03c9;
+}
+.engraving { color: var(--trim); z-index: 1; }
+.name-shade { fill: var(--plate); opacity: .76; }
+.card-title {
+  position: absolute;
+  left: 0;
+  z-index: 2;
+  bottom: 10.1%;
+  height: 11%;
+  width: 100%;
+  text-align: center;
+  font: 900 11.2cqw/1.25 var(--song);
+  color: var(--text-color);
+  letter-spacing: .05em;
+  text-shadow: 0 .8cqw 1.3cqw #000;
+}
+.card-badge {
+  position: absolute;
+  left: 5%;
+  top: 3.2%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 25%;
+  aspect-ratio: 1;
+  color: var(--text-color);
+  background: radial-gradient(ellipse at 20% 0%, var(--badge) 35%, var(--plate) 93%);
+  border-radius: 50%;
+  border: 1.2cqw solid var(--trim);
+  box-shadow: 0 0 0 .8cqw var(--bezel), 0 1.6cqw 3cqw #1306069c, inset 0 0 0 1cqw var(--bezel), inset 0 .5cqw 1.8cqw #ffdf8670;
+  font: 700 14cqw/1 Georgia, serif;
+  letter-spacing: -.05em;
+  text-shadow: 0 1cqw 1cqw #130703a8;
+}
+.card-badge .suit { width: 77%; filter: drop-shadow(0 1cqw 1cqw #120d03aa); }
+button.game-card:hover { filter: brightness(1.1) drop-shadow(0 5px 6px #0009); }

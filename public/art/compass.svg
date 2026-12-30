@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-120 -120 240 240" fill="none" stroke="#d9c181" stroke-width=".8">
+  <defs>
+    <g id="needle">
+      <path d="M0-116 10-33 0-8-10-33Z" stroke-width="1.2"/>
+      <path fill="#d9c181" d="M0-116V-8L-10-33Z"/>
+      <path d="m-5-85 5-5 5 5-5 5zM-4-86h8"/>
+      <path d="M-20-76-31-57-13-60M20-76 31-57 13-60"/>
+      <path d="M-19-76-3-48M19-76 3-48"/>
+    </g>
+    <g id="arm">
+      <use href="#needle"/>
+      <use href="#needle" transform="rotate(45) scale(.72)"/>
+    </g>
+  </defs>
+  <circle r="104" stroke-width=".5"/><circle r="99" stroke-width="1.5"/>
+  <circle r="94" stroke-dasharray=".9 5.25" stroke-width="5"/>
+  <circle r="88"/><circle r="78" stroke-dasharray="2 6"/>
+  <path d="M0-93 93 0 0 93-93 0ZM-65-65H65V65H-65ZM0-77 77 0 0 77-77 0Z"/>
+  <circle r="57"/><circle r="54" stroke-width="2"/>
+  <circle r="42" stroke-dasharray="4 4"/>
+  <use href="#arm"/><use href="#arm" transform="rotate(90)"/><use href="#arm" transform="rotate(180)"/><use href="#arm" transform="rotate(270)"/>
+  <circle r="21" stroke-width="2"/><circle r="17"/><circle r="10" fill="#d9c181"/>
+</svg>

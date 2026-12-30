@@ -1,0 +1,107 @@
+.board { position: relative; }
+.gem-cache {
+  --gem: clamp(17px, calc(var(--face) * .147), 27px);
+  position: absolute;
+  right: 5%;
+  top: 4.5%;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 8px 3px 4px;
+  border-radius: 6px 11px 6px 11px;
+  background: linear-gradient(150deg, #0d4a37, #04281f 80%);
+  border: 1px solid #f7d484;
+  color: #e6fff0;
+  box-shadow: 0 0 0 1px #01251d, 0 3px 6px #00140bcc, inset 0 1px 4px #4effc437;
+  font: 600 clamp(11px, calc(var(--face) * .078), 14px)/1 var(--song);
+  pointer-events: none;
+}
+.gem-cache img { width: var(--gem); filter: drop-shadow(0 1px 3px #31f6baa8); }
+.gem-cache b { color: #afffe1; font: 700 calc(var(--gem) * .82)/1 Georgia, serif; }
+.latest .gem-cache { animation: cache-drop .38s ease-out backwards; }
+.gem-cache.paying { animation: cache-light .32s ease-in-out infinite alternate; }
+@keyframes cache-light { to { filter: brightness(1.35); box-shadow: 0 0 16px #4effbe; } }
+@keyframes cache-drop {
+  0% { opacity: 0; transform: translateY(-8px) scale(.6); }
+  65% { transform: scale(1.12); }
+}
+/* One overlay covers both the card shelf and the roster, outside the scroll clip. */
+.gem-flights {
+  --spark: #71ffd9;
+  --glow: #15eeb0;
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  z-index: 10;
+  pointer-events: none;
+  user-select: none;
+}
+.gem-flight, .gem-pulse, .gem-gain {
+  position: absolute;
+  will-change: transform, opacity;
+  pointer-events: none;
+}
+.gem-flight {
+  width: clamp(22px, 2.25vw, 34px);
+  aspect-ratio: 48 / 44;
+  background: url('/art/gem.svg') center / contain no-repeat;
+  filter: drop-shadow(0 0 2px #00251f) drop-shadow(0 0 6px var(--glow));
+}
+.gem-flight::after {
+  content: '';
+  position: absolute;
+  top: -15%;
+  right: -5%;
+  width: 43%;
+  aspect-ratio: 1;
+  background: #fffede;
+  clip-path: polygon(50% 0, 60% 38%, 100% 50%, 60% 62%, 50% 100%, 40% 62%, 0 50%, 40% 38%);
+}
+.gem-pulse {
+  width: 31px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid var(--spark);
+  background: radial-gradient(#fffbd1, transparent 66%);
+  box-shadow: inset 0 0 9px var(--glow), 0 0 12px var(--glow);
+}
+.gem-gain {
+  min-width: 30px;
+  border: 1px solid var(--spark);
+  text-align: center;
+  border-radius: 9px;
+  background: #02271fed;
+  box-shadow: 0 2px 6px #04140fbe;
+  color: var(--spark);
+  padding: 2px 6px 3px;
+  font: 700 17px/1 Georgia, serif;
+}
+.board[data-beat=bank] .gem-flights { --spark: #ffe28e; --glow: #ffaa33; }
+.board[data-beat=bank] .gem-flight { width: 24px; filter: sepia(.93) saturate(3.25) drop-shadow(0 0 4px #ffaf36); }
+.board[data-beat=bank] .gem-gain { background: #35200df5; }
+.board[data-beat=collect] .supplies .trail:first-child,
+.board[data-beat=share] .latest::after { filter: drop-shadow(0 0 8px #1bf39e80); }
+.board[data-landed]:is([data-beat=share],[data-beat=collect]) [data-receiving] .bag-slot,
+.board[data-landed][data-beat=bank] [data-receiving] .bank-slot {
+  animation: bonus .22s ease-out;
+}
+@keyframes bonus {
+  0% { filter: brightness(1.8) drop-shadow(0 0 6px currentColor); transform: scale(1.3); }
+  100% { transform: scale(1); }
+}
+@media (max-width: 780px) {
+  .gem-cache { gap: 2px; padding: 3px 5px 3px 3px; }
+  .gem-gain { font-size: 14px; min-width: 25px; padding-inline: 4px; }
+  .gem-pulse { width: 24px; }
+}
+@media (max-width: 620px) {
+  /* Put credits beside the stacked counters, clear of the player in the row above. */
+  .gem-gain { translate: -30px 22px; }
+  .board[data-beat=bank] .gem-gain { translate: -30px 6px; }
+}
+@media (max-width: 370px) {
+  .gem-cache span { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gem-cache.paying, .latest .gem-cache { animation: none; }
+}

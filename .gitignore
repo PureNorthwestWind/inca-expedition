@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.qa/
+*.log
+.env
+*.local
+印加秘境-*.zip

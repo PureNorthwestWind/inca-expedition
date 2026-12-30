@@ -1,0 +1,227 @@
+/* The landscape and UI scale independently to keep the cards legible. */
+.scene {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 44% 65% at 50% 48%, #00110f82, transparent),
+    linear-gradient(180deg, #00100dcc, transparent 24%, transparent 51%, #01191644 70%, #010d0ae8),
+    linear-gradient(#011b1414,#011b1414),
+    url('/art/valley.webp') center center / cover no-repeat;
+}
+.scene:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 47%, transparent 40%, #010a0840 86%, #020c0aca 105%);
+}
+.scene i {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  background: #ffdc75;
+  box-shadow: 0 0 5px 1px #ffab20, 0 0 12px 2px #f67f0b;
+  border-radius: 50%;
+  opacity: 0;
+  animation: ember ease-in-out infinite;
+}
+.scene i:nth-child(odd) { width: 2px; height: 2px; }
+@keyframes ember {
+  15%, 75% { opacity: 0; }
+  40% { opacity: .95; }
+  55% { opacity: .35; }
+  65% { opacity: .82; }
+  to { transform: translate(18px,-125px); }
+}
+.toolbar {
+  --nav-h: clamp(40px, 5.1vh, 48px);
+  padding: clamp(18px, 3.3vh, 36px) clamp(24px, 3vw, 66px) 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  pointer-events: none;
+}
+.toolbar > * { pointer-events: auto; }
+.toolbar nav, .profile { display: flex; align-items: center; gap: 13px; }
+.profile {
+  --size: clamp(47px, 6.6vh, 62px);
+  color: #ffebbe;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-shadow: 0 2px 3px #00110c;
+  height: var(--size);
+  background: linear-gradient(90deg, #03171366, #0317137a 44%, transparent);
+  padding-right: 18px;
+  border-radius: 60px;
+}
+.profile .avatar { position: relative; }
+.profile .avatar:after {
+  content: "";
+  position: absolute;
+  bottom: 2px;
+  right: 1px;
+  width: 9px;
+  aspect-ratio: 1;
+  background: #75e395;
+  border: 2px solid #07231a;
+  border-radius: 50%;
+}
+.profile svg { color: #e7c387; transition: transform .25s; }
+.profile:hover { color: #fff9cf; filter: brightness(1.12); }
+.profile:hover svg { transform: translate(2px,-2px); }
+
+.home {
+  --u: clamp(6.4px, min(1dvh, 1.08vw), 12px);
+  min-height: max(100dvh, calc(100 * var(--u)));
+  display: grid;
+  place-items: center;
+  padding: max(env(safe-area-inset-top), calc(3 * var(--u))) 0 0;
+}
+.home-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: var(--u);
+  width: min(90vw, 83em);
+}
+.brand { width: 61em; max-width: 95%; text-align: center; }
+h1 { margin: 0; font-size: 1em; }
+.brand img {
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 .5em .25em #110c03aa) drop-shadow(0 .1em 1em #00110ec9);
+}
+.english {
+  color: #ffdf8f;
+  font: 700 1.9em/1.2 Georgia, "Times New Roman", serif;
+  letter-spacing: .36em;
+  margin-top: -.15em;
+  text-shadow: 0 1px 3px #0f1504, 0 1px 10px #000;
+  white-space: nowrap;
+  gap: 1.1em;
+}
+.english i { color: #ffd275; width: 5em; filter: drop-shadow(0 1px 2px #130e06); }
+.english i:first-child { margin-left: -.36em; }
+.fan {
+  width: 100%;
+  height: 37.5em;
+  display: grid;
+  place-items: start center;
+  margin: 4.3em 0 4em;
+  position: relative;
+  isolation: isolate;
+}
+.fan:after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 80%;
+  height: 23%;
+  bottom: -5%;
+  background: radial-gradient(ellipse, #000c0bbe 5%, transparent 66%);
+}
+.hero-card {
+  grid-area: 1 / 1;
+  width: 20.8em;
+  font-size: inherit;
+  transform: translate(var(--x), var(--y)) rotate(var(--r));
+  transition: transform .32s cubic-bezier(.2,.72,.26,1.33), filter .32s;
+  filter: drop-shadow(0 .8em .8em #00100ada) drop-shadow(0 .25em .2em #140a03);
+}
+.hero-card.treasure { --x: -20.3em; --y: 3.9em; --r: -13deg; }
+.hero-card.relic {
+  --x: 0px; --y: 0px; --r: 0deg;
+  width: 22.7em;
+  z-index: 1;
+}
+.hero-card.hazard { --x: 20.3em; --y: 3.9em; --r: 13deg; }
+.hero-card.hazard .card-badge { left: auto; right: 5%; }
+.hero-card .card-title { left: 0; font-size: 12cqw; letter-spacing: .14em; padding-left: .14em; }
+@media (hover: hover) {
+  button.hero-card:hover {
+    transform: translate(var(--x), calc(var(--y) - 1em)) rotate(var(--r)) scale(1.045);
+    filter: brightness(1.09) drop-shadow(0 .5em 1em #031510) drop-shadow(0 0 .7em #f6d47466);
+  }
+}
+.home-actions { display: flex; justify-content: center; gap: 2.7em; }
+.home-actions .carved { width: 12.15em; font-size: 2.65em; height: 3.12em; font-weight: 900; }
+.home-actions .carved .button-label { gap: .57em; }
+.home-actions .carved svg { width: 1.19em; height: 1.19em; }
+.practice { margin: 2.3em 0 0; gap: 1.7em; }
+.practice i { width: 6.7em; color: #dfb46bba; }
+.practice button {
+  padding: .4em .12em;
+  color: #ffdfa0;
+  text-shadow: 0 2px 3px #000;
+  font-weight: 600;
+  font-size: 2em;
+  letter-spacing: .12em;
+  gap: .55em;
+}
+.practice button svg { width: 1.24em; height: 1.24em; }
+.practice button:hover { transform: translateY(-2px); color: #fff4d1; }
+
+@media (max-aspect-ratio: 4/3) and (min-width: 701px) {
+  .scene { background-size: auto,auto,auto, 125% 100%; }
+}
+@media (max-width: 960px) {
+  .toolbar { padding: 20px 24px 0; }
+  .toolbar nav { gap: 9px; }
+  .nav { padding-inline: 12px; font-size: 14px; }
+  .profile { font-size: 14px; gap: 10px; }
+  .toolbar .full { display: none; }
+}
+@media (max-width: 700px) {
+  .toolbar { --nav-h: 38px; padding: max(18px, env(safe-area-inset-top)) 16px 0; }
+  .toolbar .nav { width: var(--nav-h); padding: 0; border-radius: 50%; }
+  .toolbar nav { gap: 8px; }
+  .toolbar :is(.nav-line, .nav span) { display: none; }
+  .toolbar .nav svg, .toolbar .round svg { width: 19px; height: 19px; }
+  .profile { --size: 43px; font-size: 14px; padding: 0; gap: 8px; }
+  .profile-name { max-width: 31vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .profile svg { width: 14px; }
+  .profile .avatar:after { width: 7px; }
+  .scene {
+    background:
+      linear-gradient(180deg, #010e0c8c, #05151032 18%, #06161259 36%, #06161212 65%, #04130fa9 95%),
+      url('/art/valley-mobile.webp') center / 100% 100% no-repeat;
+  }
+  .home {
+    --u: min(1.4vw, max(6px, .98dvh));
+    min-height: max(100dvh, 590px);
+    padding: 60px 0 16px;
+  }
+  .home-content { width: 100vw; }
+  .brand { width: 66em; }
+  .english { font-size: 2.34em; letter-spacing: .27em; gap: .7em; }
+  .english i { width: 3em; }
+  .fan { margin: clamp(20px, 6.5dvh, 56px) 0 clamp(18px, 5.4dvh, 50px); height: 41em; }
+  .hero-card { width: 22em; }
+  .hero-card.relic { width: 25em; }
+  .hero-card.treasure { --x: -20.15em; --r: -11deg; --y: 4.6em; }
+  .hero-card.hazard { --x: 20.15em; --r: 11deg; --y: 4.6em; }
+  .hero-card.treasure .card-title { left: -5%; }
+  .hero-card.hazard .card-title { left: 5%; }
+  .home-actions { width: min(90vw, 450px); gap: 12px; }
+  .home-actions .carved { font-size: clamp(16px, 4.45vw, 20px); flex: 1; height: 3.25em; }
+  .home-actions .carved .button-label { gap: .35em; }
+  .practice { margin-top: 19px; gap: 16px; }
+  .practice button { font-size: 15px; }
+  .practice i { width: 55px; }
+}
+@media (max-width: 370px) {
+  .profile { --size: 37px; font-size: 12px; gap: 5px; }
+  .toolbar { --nav-h: 34px; }
+  .home-actions { gap: 7px; width: 94vw; }
+  .home-actions .corner { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
