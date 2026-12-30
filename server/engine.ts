@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from 'node:crypto'
 import {
-  CARDS, HAZARDS, RELICS, STAGES, STEP_MS, TREASURE_DECK, TURN_SECONDS,
+  CARDS, DEFAULT_ROUNDS, HAZARDS, RELICS, STAGES, STEP_MS, TREASURE_DECK, TURN_SECONDS,
   collectTrail, copiesInPlay, isHazard, isRelic, repeatRisk, treasureText, turnSteps, undrawnRelics,
 } from '../shared/game.ts'
 import type { Board, CardId, Choice, Player, Profile } from '../shared/game.ts'
@@ -13,9 +13,9 @@ export type Game = {
   animationEnd?: number
 }
 
-export function emptyBoard(): Board {
+export function emptyBoard(totalRounds = DEFAULT_ROUNDS): Board {
   return {
-    phase: 'lobby', stage: 0, deckSize: 0, path: [], trail: 0, trailByCard: [], drawCount: 0, turn: 0,
+    phase: 'lobby', totalRounds, stage: 0, deckSize: 0, path: [], trail: 0, trailByCard: [], drawCount: 0, turn: 0,
     deadline: 0, history: [], removedHazards: [], discovered: [], onTrail: [],
   }
 }
@@ -48,7 +48,7 @@ export function active(game: Game) {
 
 export function resetGame(game: Game) {
   const turn = game.board.turn
-  game.board = { ...emptyBoard(), turn }
+  game.board = { ...emptyBoard(game.board.totalRounds), turn }
   game.deck = []
   game.decisions.clear()
   game.players = game.players.filter(p => !p.left)
@@ -58,10 +58,10 @@ export function resetGame(game: Game) {
 }
 
 export function beginStage(game: Game, solo: boolean, deal = expeditionDeck) {
-  const { stage, turn, removedHazards, discovered } = game.board
-  if (stage >= STAGES.length) throw new Error('本局已结束')
+  const { stage, totalRounds, turn, removedHazards, discovered } = game.board
+  if (stage >= totalRounds) throw new Error('本局已结束')
   game.board = {
-    ...emptyBoard(), phase: 'playing', stage: stage + 1, turn, removedHazards, discovered,
+    ...emptyBoard(totalRounds), phase: 'playing', stage: stage + 1, turn, removedHazards, discovered,
   }
   const b = game.board
   game.deck = deal(b)
@@ -71,8 +71,9 @@ export function beginStage(game: Game, solo: boolean, deal = expeditionDeck) {
     p.state = p.left ? 'lost' : 'active'
   }
   b.history.push(`第 ${b.stage} 次远征 · ${STAGES[stage]}`)
-  const added = CARDS[RELICS[stage]]
-  b.history.push(`本轮新增${added.name}（${added.value} 分）· 洗牌时共 ${undrawnRelics(b).length} 张神器卡`)
+  const added = stage < RELICS.length ? CARDS[RELICS[stage]] : null
+  const relicNote = added ? `本轮新增${added.name}（${added.value} 分）` : '本轮不再新增神器'
+  b.history.push(`${relicNote} · 洗牌时共 ${undrawnRelics(b).length} 张神器卡`)
   reveal(game, solo)
 }
 
@@ -83,7 +84,7 @@ function clearChoices(game: Game) {
 
 function endStage(game: Game, text: string) {
   const b = game.board
-  b.phase = b.stage === STAGES.length ? 'finished' : 'roundEnd'
+  b.phase = b.stage === b.totalRounds ? 'finished' : 'roundEnd'
   b.deadline = 0
   if (b.onTrail.length) {
     b.history.push(`未带回的神器移出本局 · ${b.onTrail.map(id => CARDS[id].name).join('、')}`)

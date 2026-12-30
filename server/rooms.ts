@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto'
 import type { Server as HttpServer } from 'node:http'
 import { Server, type Socket } from 'socket.io'
-import { AVATARS, MAX_PLAYERS } from '../shared/game.ts'
+import { AVATARS, MAX_PLAYERS, MAX_ROUNDS } from '../shared/game.ts'
 import type { Action, Player, Profile, Result, ToClient, ToServer } from '../shared/game.ts'
 import { active, beginStage, botChoice, choose, emptyBoard, expeditionDeck, newPlayer, resetGame, settle } from './engine.ts'
 import type { Game } from './engine.ts'
@@ -18,6 +18,13 @@ type Room = Game & {
 }
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const HOST_GRACE_MS = 5000
+
+function validateRounds(count: number) {
+  if (!Number.isInteger(count) || count < 1 || count > MAX_ROUNDS) {
+    throw new Error(`每局回合数须为 1 到 ${MAX_ROUNDS} 之间的整数`)
+  }
+  return count
+}
 
 function profile(input: Profile, players: Player[]) {
   const base = typeof input?.name === 'string' ? input.name.replace(/[\p{Cc}\p{Cf}]/gu, '').trim() : ''
@@ -89,6 +96,10 @@ function processAction(room: Room, p: Player, action: Action, deal: typeof exped
     return
   }
   if (p.id !== room.host) throw new Error('只有房主可以执行此操作')
+  if (b.phase === 'lobby' && action.type === 'setRounds') {
+    b.totalRounds = validateRounds(action.totalRounds)
+    return
+  }
   if (b.phase === 'lobby' && action.type === 'addBot') return addBot(room)
   if (b.phase === 'lobby' && action.type === 'removeBot') {
     room.players = room.players.filter(other => !other.bot || other.id !== action.id)
@@ -116,13 +127,13 @@ export function attachRooms(http: HttpServer, deal = expeditionDeck) {
   const rooms = new Map<string, Room>()
   const memberships = new Map<Client, { room: Room; seat: Seat }>()
 
-  function create(solo: boolean) {
+  function create(solo: boolean, totalRounds?: number) {
     let code: string
     do {
       code = Array.from({ length: 4 }, () => alphabet[randomInt(alphabet.length)]).join('')
     } while (rooms.has(code))
     const room: Room = {
-      code, host: '', solo, players: [], deck: [], board: emptyBoard(), botAt: 0,
+      code, host: '', solo, players: [], deck: [], board: emptyBoard(totalRounds), botAt: 0,
       seats: new Map(), decisions: new Map(),
     }
     rooms.set(code, room)
@@ -172,7 +183,8 @@ export function attachRooms(http: HttpServer, deal = expeditionDeck) {
 
     if (action.type === 'create' || action.type === 'practice') {
       const p = newPlayer(profile(action.profile, []))
-      const room = create(action.type === 'practice')
+      const solo = action.type === 'practice'
+      const room = create(solo, solo && action.totalRounds !== undefined ? validateRounds(action.totalRounds) : undefined)
       room.players.push(p)
       if (room.solo) {
         for (let i = 0; i < 3; i++) addBot(room)
