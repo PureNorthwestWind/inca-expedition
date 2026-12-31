@@ -6,6 +6,7 @@ import { DEFAULT_ROUNDS, type CardId, type Profile } from '../shared/game'
 import { Avatar, Button, Card, Ornament, RoundSelect } from './ui'
 import { ConfirmLeave, Details, Gallery, Invite, JoinModal, ProfileModal, Rules } from './modals'
 import { effect, getProfile, needsName, saveProfile, useGame } from './session'
+import { Gear, ShopToggle } from './shop'
 import { Lobby, Table } from './play'
 import './base.css'
 import './home.css'
@@ -29,6 +30,7 @@ function Scene() {
 
 function App() {
   const [profile, setProfile] = useState(getProfile)
+  const [practiceShop,setPracticeShop] = useState(false)
   const [practiceRounds, setPracticeRounds] = useState(DEFAULT_ROUNDS)
   const [popup, show] = useState<Popup>(inviteCode ? 'join' : null)
   const [detail, inspect] = useState<CardId | null>(null)
@@ -86,6 +88,7 @@ function App() {
         <LogOut size={20} /><span>离开房间</span>
       </button>}
       <nav>
+        {view?.market && view.phase==='playing' && <Gear key={view.stage} {...{view,send,pending}}/>}
         <button className="nav" onClick={() => show('rules')} aria-label="游戏规则"><BookOpen /><span>游戏规则</span></button>
         <button className="nav" onClick={() => show('gallery')} aria-label="卡牌图鉴"><PlayingCards /><span>卡牌图鉴</span></button>
         <div className="nav-line" />
@@ -115,8 +118,9 @@ function App() {
           <Button disabled={pending} variant="jade" onClick={() => show('join')}><LogIn strokeWidth={2.5} />加入房间</Button>
         </div>
         <Ornament className="practice">
-          <button disabled={pending} onClick={() => send({ type: 'practice', profile, totalRounds: practiceRounds })}><Compass />单人练习</button>
+          <button disabled={pending} onClick={() => send({ type: 'practice', profile, totalRounds: practiceRounds, shop: practiceShop })}><Compass />单人练习</button>
           <RoundSelect value={practiceRounds} onChange={setPracticeRounds} pending={pending} />
+          <ShopToggle on={practiceShop} change={setPracticeShop} pending={pending}/>
         </Ornament>
       </div>
     </main>}

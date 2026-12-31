@@ -10,6 +10,7 @@ import {
 import { copy, type Send } from './session'
 import { type ShowCard } from './modals'
 import { Avatar, Button, Card, Modal, Ornament, RoundSelect } from './ui'
+import { MarketScreen, ShopToggle } from './shop'
 import { Route } from './route'
 import { GemFlights } from './gems'
 import { Awards, type Placement } from './awards'
@@ -52,6 +53,7 @@ export function Lobby({ view, send, pending, invite, notice }: RoomProps & {
         </div> : <button className="seat empty" key={i} onClick={invite}><Plus /><small>邀请好友</small></button>
       })}
     </div>
+    <ShopToggle on={view.shop} pending={pending} change={host ? enabled=>send({type:'setShop',enabled}) : undefined}/>
     <div className="lobby-actions">
       <RoundSelect value={view.totalRounds} pending={pending}
         onChange={host ? totalRounds => send({ type: 'setRounds', totalRounds }) : undefined} />
@@ -110,7 +112,7 @@ function Decisions({ view, me, send, pending, frame }: PlayProps & { frame: Play
     returning ? `${frame.leaving.length} 人带着收获返回营地` :
     beat === 'deal' ? `正在翻开第 ${frame.view.path.length} 张牌` :
     disaster ? `第 ${view.path.indexOf(disaster) + 1}、${view.path.length} 张都是${CARDS[disaster].label}，远征终止` :
-    drawMessage(view)
+    view.market?.notice || drawMessage(view)
   return <section className="decision">
     <div className="current-caption" aria-live="polite">
       <b>{title}</b><span>{message}</span>
@@ -122,7 +124,7 @@ function Decisions({ view, me, send, pending, frame }: PlayProps & { frame: Play
         beat === 'bank' ? <><Tent size={18} />{frame.landed ? '已存入营地' : '结算回营得分'}</> :
         returning ? <><Tent size={18} />{beat === 'home' ? '全队已回营' : '沿原路回营'}</> :
         <><Footprints size={18} />{beat === 'advance' ? '队伍前进中' : '抽取探索卡'}</>}
-    </div> : !exploring || view.choice ? <div className="waiting">
+    </div> : view.market?.locked ? <div className="waiting">正在处理藏品决策…</div> : !exploring || view.choice ? <div className="waiting">
       <Check size={20} />
       {exploring ? `已选「${choiceNames[view.choice!]}」　等待队友 ${active.filter(p => p.picked).length}/${active.length}` : `已安全回营，本轮获得 ${me.gain} 分 · 观战中`}
     </div> : <div className="choices">
@@ -315,7 +317,7 @@ function RoundSummary({ view, me, inspect, ranking }: Pick<PlayProps, 'view' | '
           me.lost ? `你丢失了背包中的 ${me.lost} 颗宝石。` : '你的背包是空的，本轮未得分。'}
         <small>移除 1 张{CARDS[last].label}，本局还剩 {copiesInPlay(view, last)} 张</small>
       </p>
-    </div> : <p>全队已返回营地</p>}
+    </div> : <p>{view.shop?'本轮远征已结束':'全队已返回营地'}</p>}
     <div className="ranks">
       <div><span>排名</span><span>探险家</span><span>神器</span><span>本轮</span><span>总分</span></div>
       {ranking.map(({ player: p, rank }) => {
@@ -326,7 +328,7 @@ function RoundSummary({ view, me, inspect, ranking }: Pick<PlayProps, 'view' | '
             <button key={id} title={`${CARDS[id].name} · ${CARDS[id].value} 分`} onClick={() => inspect(id)}>
               <img src={`/art/cards/${id}.webp`} alt={`${CARDS[id].name} ${CARDS[id].value} 分`} />
             </button>) : '—'}</span>
-          <span>+{p.gain}</span><b>{p.score}</b>
+          <span>{p.gain>=0?'+':''}{p.gain}</span><b>{p.score}</b>
         </div>
       })}
     </div>
@@ -342,6 +344,9 @@ function Standings({ view, send, me, pending, home, inspect }: PlayProps & { hom
   }))
   const canReplay = players.filter(p => p.online).length >= 2
   const [log, openLog] = useState(false)
+  const [recap,setRecap]=useState(false)
+  const shopping=!finished && view.shop && !!view.market
+  if(shopping&&!recap)return <MarketScreen {...{view,send,pending}} recap={()=>setRecap(true)}/>
   const summary = <RoundSummary {...{ view, me, inspect, ranking }} />
   return <section className={finished ? 'panel results finale' : 'panel results'}>
     {finished ? <Awards ranking={ranking} me={me.id} rounds={view.totalRounds} /> : <>
@@ -356,7 +361,8 @@ function Standings({ view, send, me, pending, home, inspect }: PlayProps & { hom
       {finished && <div className="last-round">{summary}<h3>远征记录</h3></div>}
       <Log view={view} />
     </Modal>}
-    {host ? <div className="result-actions">
+    {finished&&<div><ShopToggle on={view.shop} pending={pending} change={host ? enabled=>send({type:'setShop',enabled}) : undefined}/></div>}
+    {shopping ? <div className="result-actions"><Button onClick={()=>setRecap(false)}>返回商店<ArrowRight/></Button></div> : host ? <div className="result-actions">
       {finished && <Button variant="jade" onClick={() => view.solo ? home() : send({ type: 'lobby' })}>
         {view.solo ? <House /> : <LogIn />}{view.solo ? '返回首页' : '返回房间'}
       </Button>}

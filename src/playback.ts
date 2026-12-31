@@ -106,7 +106,7 @@ export function tableView({ view, before, leaving, beats: [beat], share, pickup,
   if (beat === 'advance' || beat === 'share') {
     if (!share || landed) return view
     return { ...view, players: view.players.map(p =>
-      p.state === 'active' ? { ...p, bag: p.bag - share } : p) }
+      p.state === 'active' ? { ...p, bag: Math.max(0,p.bag - share) } : p) }
   }
   if (beat !== 'deal' && beat !== 'collect' && beat !== 'retreat' && beat !== 'bank') return view
   if (!before) {
