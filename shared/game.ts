@@ -110,7 +110,21 @@ export type Player = Profile & {
   state: 'active' | 'safe' | 'lost'
   picked: boolean
 }
+export type Held = { id: number; uses: number; since: number; hazard?: HazardId; used?: number }
+export type Offer = { id: number; frozen?: boolean; sold?: boolean; reduction?: number; half?: boolean; price: number }
+export type Prompt = 'revise' | 'ticket' | 'escape' | 'goat'
+export type Market = {
+  stock: Offer[]; held: Held[]; refreshes: number; fee: number; ready: boolean
+  balance: number; deposit: number; debt: number; notice: string; readyCount: number; waiting: number
+  target?: string; prompt?: Prompt; locked: boolean; traps: number[]; bounty?: string
+}
+export type Trade = {
+  type: 'trade'; stage: number; turn: number
+  op: 'buy' | 'freeze' | 'refresh' | 'ready' | 'drop' | 'sell' | 'use' | 'withdraw' | 'bind' | 'respond'
+  id?: number; hazard?: HazardId; target?: string; amount?: number; answer?: Choice | 'skip'
+}
 export type Board = {
+  shop?: boolean
   phase: Phase
   totalRounds: number
   stage: number
@@ -129,6 +143,7 @@ export type Board = {
   history: string[]
 }
 export type View = Board & {
+  market?: Market
   code: string
   solo: boolean
   me: string
@@ -139,7 +154,9 @@ export type View = Board & {
 }
 export type Action =
   | { type: 'create'; profile: Profile }
-  | { type: 'practice'; profile: Profile; totalRounds?: number }
+  | { type: 'practice'; profile: Profile; totalRounds?: number; shop?: boolean }
+  | { type: 'setShop'; enabled: boolean }
+  | Trade
   | { type: 'setRounds'; totalRounds: number }
   | { type: 'join'; code: string; profile: Profile }
   | { type: 'resume'; code: string; token: string }
