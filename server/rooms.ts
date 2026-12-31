@@ -6,6 +6,8 @@ import type { Action, Player, Profile, Result, ToClient, ToServer } from '../sha
 import { active, beginStage, botChoice, choose, emptyBoard, expeditionDeck, newPlayer, resetGame, settle } from './engine.ts'
 import type { Game } from './engine.ts'
 
+import { expire, finalAccounts, marketView, restriction, shopDone, trade } from './shop.ts'
+
 type Client = Socket<ToServer, ToClient>
 type Seat = { player: Player; secret: string; socket?: Client; offlineAt?: number }
 type Room = Game & {
@@ -48,7 +50,7 @@ function send(room: Room) {
     if (!socket) continue
     socket.emit('view', {
       ...room.board, code: room.code, host: room.host, solo: room.solo, players: room.players,
-      me: player.id, choice: room.decisions.get(player.id), sentAt: Date.now(),
+      me: player.id, market: marketView(room,player), choice: room.decisions.get(player.id), sentAt: Date.now(),
     })
   }
 }
@@ -89,6 +91,12 @@ function removePlayer(room: Room, p: Player) {
 
 function processAction(room: Room, p: Player, action: Action, deal: typeof expeditionDeck) {
   const b = room.board
+  if (action.type === 'trade') {
+    trade(room,p,action)
+    if(action.op==='respond')continuePlay(room)
+    if(b.phase==='roundEnd' && shopDone(room))advance(room,deal)
+    return
+  }
   if (action.type === 'choose') {
     if (b.deadline && Date.now() >= b.deadline) throw new Error('本次选择时间已到')
     choose(room, p, action.turn, action.choice)
@@ -96,6 +104,10 @@ function processAction(room: Room, p: Player, action: Action, deal: typeof exped
     return
   }
   if (p.id !== room.host) throw new Error('只有房主可以执行此操作')
+  if ((b.phase === 'lobby'||b.phase === 'finished') && action.type === 'setShop') {
+    b.shop=action.enabled===true
+    return
+  }
   if (b.phase === 'lobby' && action.type === 'setRounds') {
     b.totalRounds = validateRounds(action.totalRounds)
     return
@@ -113,11 +125,17 @@ function processAction(room: Room, p: Player, action: Action, deal: typeof exped
       throw new Error('至少需要两位探险家，可以添加电脑玩家')
     }
     resetGame(room)
-  } else if (!(b.phase === 'roundEnd' && action.type === 'next')) {
+  } else if (!(b.phase === 'roundEnd' && !b.shop && action.type === 'next')) {
     throw new Error('当前无法执行该操作')
   }
   beginStage(room, room.solo, deal)
   room.botAt = Date.now() + 1100
+}
+
+function advance(room:Room,deal:typeof expeditionDeck) {
+  if(room.board.stage===room.board.totalRounds)return finalAccounts(room)
+  beginStage(room,room.solo,deal)
+  room.botAt=Date.now()+1100
 }
 
 export function attachRooms(http: HttpServer, deal = expeditionDeck) {
@@ -187,6 +205,7 @@ export function attachRooms(http: HttpServer, deal = expeditionDeck) {
       const room = create(solo, solo && action.totalRounds !== undefined ? validateRounds(action.totalRounds) : undefined)
       room.players.push(p)
       if (room.solo) {
+        room.board.shop=action.type==='practice' && action.shop===true
         for (let i = 0; i < 3; i++) addBot(room)
         beginStage(room, true, deal)
         room.botAt = Date.now() + 1100
@@ -259,12 +278,21 @@ export function attachRooms(http: HttpServer, deal = expeditionDeck) {
           }
         }
       }
+      if(room.board.shop && room.board.phase==='roundEnd' && shopDone(room)){
+        advance(room,deal)
+        changed=true
+      }
       if (room.board.phase === 'playing') {
         const { deadline, turn } = room.board
+        if (room.dlc?.step && deadline && now>=deadline) {
+          expire(room)
+          changed=true
+        }
         for (const p of active(room)) {
           if (p.picked) continue
-          if (p.bot && now >= room.botAt) choose(room, p, turn, botChoice(room, p))
-          else if (deadline && now >= deadline) choose(room, p, turn, 'camp')
+          const forced=room.dlc && restriction(room,p)
+          if (p.bot && now >= room.botAt) choose(room, p, turn, forced?'explore':botChoice(room, p))
+          else if (deadline && now >= deadline) choose(room, p, turn, forced?'explore':'camp')
           else continue
           changed = true
         }

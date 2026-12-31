@@ -5,7 +5,11 @@ import {
 } from '../shared/game.ts'
 import type { Board, CardId, Choice, Player, Profile } from '../shared/game.ts'
 
+import { danger, onDraw, resolveTurn, restriction, rewind, stageItems, startShop, type Expansion } from './shop.ts'
+
 export type Game = {
+  dlc?: Expansion
+  solo?: boolean
   board: Board
   players: Player[]
   deck: CardId[]
@@ -48,7 +52,8 @@ export function active(game: Game) {
 
 export function resetGame(game: Game) {
   const turn = game.board.turn
-  game.board = { ...emptyBoard(game.board.totalRounds), turn }
+  game.board = { ...emptyBoard(game.board.totalRounds), turn, shop: game.board.shop }
+  game.dlc = undefined
   game.deck = []
   game.decisions.clear()
   game.players = game.players.filter(p => !p.left)
@@ -59,9 +64,10 @@ export function resetGame(game: Game) {
 
 export function beginStage(game: Game, solo: boolean, deal = expeditionDeck) {
   const { stage, totalRounds, turn, removedHazards, discovered } = game.board
+  game.solo=solo
   if (stage >= totalRounds) throw new Error('本局已结束')
   game.board = {
-    ...emptyBoard(totalRounds), phase: 'playing', stage: stage + 1, turn, removedHazards, discovered,
+    ...emptyBoard(totalRounds), shop: game.board.shop, phase: 'playing', stage: stage + 1, turn, removedHazards, discovered,
   }
   const b = game.board
   game.deck = deal(b)
@@ -70,6 +76,7 @@ export function beginStage(game: Game, solo: boolean, deal = expeditionDeck) {
     p.gain = p.bag = p.lost = 0
     p.state = p.left ? 'lost' : 'active'
   }
+  if (b.shop) stageItems(game)
   b.history.push(`第 ${b.stage} 次远征 · ${STAGES[stage]}`)
   const added = stage < RELICS.length ? CARDS[RELICS[stage]] : null
   const relicNote = added ? `本轮新增${added.name}（${added.value} 分）` : '本轮不再新增神器'
@@ -86,8 +93,12 @@ function endStage(game: Game, text: string) {
   const b = game.board
   b.phase = b.stage === b.totalRounds ? 'finished' : 'roundEnd'
   b.deadline = 0
+  if (game.dlc) {
+    for (const a of game.dlc.accounts.values()) a.held = a.held.filter(h => h.id !== 1 || h.since >= b.stage)
+    startShop(game, !!game.solo)
+  }
   if (b.onTrail.length) {
-    b.history.push(`未带回的神器移出本局 · ${b.onTrail.map(id => CARDS[id].name).join('、')}`)
+    b.history.push(`${game.dlc?'未带回的神器':'未带回的神器移出本局'} · ${b.onTrail.map(id => CARDS[id].name).join('、')}`)
   }
   if (b.trail) b.history.push(`沿途剩余 ${b.trail} 颗宝石，无人带回`)
   b.onTrail = []
@@ -114,6 +125,11 @@ function reveal(game: Game, solo: boolean, campers: Player[] = [], pickup = 0) {
   const explorers = active(game)
   b.drawCount = explorers.length
   const repeat = isHazard(id) && b.path.includes(id)
+  if(repeat && game.dlc && rewind(game,id)) {
+    b.turn++
+    b.deadline=solo?0:Date.now()+TURN_SECONDS*1000
+    return
+  }
   b.path.push(id)
   b.trailByCard.push(0)
   b.turn++
@@ -124,12 +140,18 @@ function reveal(game: Game, solo: boolean, campers: Player[] = [], pickup = 0) {
 
   if (card.kind === 'treasure') {
     divideTreasure(b, explorers, card.value)
+    if (game.dlc) onDraw(game, explorers, share)
     b.history.push(`${card.name}（${card.value}）· ${treasureText(card.value, explorers.length)}。沿途共 ${b.trail} 颗`)
   } else if (isHazard(id)) {
     const label = CARDS[id].label
     if (!repeat) {
+      if (game.dlc) onDraw(game, explorers)
       const warning = copiesInPlay(b, id) > 1 ? `再遇${label}就会失败` : '牌堆中已没有同类灾难'
       b.history.push(`首次遇到${label} · ${warning}`)
+      return
+    }
+    if (game.dlc) {
+      finishDanger(game,id,solo)
       return
     }
     b.disaster = id
@@ -143,9 +165,32 @@ function reveal(game: Game, solo: boolean, campers: Player[] = [], pickup = 0) {
     b.history.push(`背包损失 · ${lost.join('、')}`)
     endStage(game, `再次遇到${label}，远征终止。本局移除 1 张${label}，还剩 ${copiesInPlay(b, id)} 张`)
   } else if (isRelic(id)) {
+    if(game.dlc) onDraw(game,explorers)
     b.discovered.push(id)
     b.onTrail.push(id)
     b.history.push(`发现${card.name} · 价值 ${CARDS[id].value} 分，等待单独回营的探险家`)
+  }
+}
+
+function finishDanger(game:Game,id:typeof HAZARDS[number],solo:boolean) {
+  const b=game.board
+  const result=danger(game,id)
+  if(result==='wait'){
+    b.deadline=solo?0:Date.now()+TURN_SECONDS*1000
+    return
+  }
+  clearChoices(game)
+  b.removedHazards.push(id)
+  if(result==='continue'){
+    b.path.pop()
+    b.trailByCard.pop()
+    b.deckSize--
+    b.turn++
+    b.deadline=solo?0:Date.now()+TURN_SECONDS*1000
+    b.history.push('无畏者之心生效，幸存者可继续探索')
+  }else{
+    b.disaster=id
+    endStage(game,'再次遇到'+CARDS[id].label+'，远征终止')
   }
 }
 
@@ -155,6 +200,10 @@ export function choose(game: Game, player: Player, turn: number, choice: Choice)
   if (player.left || player.state !== 'active') throw new Error('你已结束本次远征')
   if (player.picked) throw new Error('你已经做出了选择')
   if (choice !== 'explore' && choice !== 'camp') throw new Error('当前无法选择这个行动')
+  if(game.dlc && choice==='camp'){
+    const reason=restriction(game,player)
+    if(reason)throw new Error(reason)
+  }
   player.picked = true
   game.decisions.set(player.id, choice)
 }
@@ -188,6 +237,18 @@ export function settle(game: Game, solo: boolean) {
   const b = game.board
   const team = active(game)
   if (b.phase !== 'playing' || !team.every(p => p.picked)) return false
+  if(game.dlc){
+    if(game.dlc.pending){finishDanger(game,game.dlc.pending,solo);return true}
+    const phase=game.dlc.step
+    const result=resolveTurn(game)
+    if(!result){
+      if(phase!==game.dlc.step)b.deadline=solo?0:Date.now()+TURN_SECONDS*1000
+      return true
+    }
+    if(!active(game).length || !game.deck.length)endStage(game,'本轮远征结束')
+    else reveal(game,solo,result.leavers,result.pickup)
+    return true
+  }
   const campers = team.filter(p => game.decisions.get(p.id) === 'camp')
   const pickup = returnToCamp(b, campers)
   if (!active(game).length) endStage(game, '探索结束，队伍已返回营地')
