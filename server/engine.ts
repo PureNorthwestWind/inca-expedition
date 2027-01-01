@@ -1,11 +1,11 @@
 import { randomInt, randomUUID } from 'node:crypto'
 import {
   CARDS, DEFAULT_ROUNDS, HAZARDS, RELICS, STAGES, STEP_MS, TREASURE_DECK, TURN_SECONDS,
-  collectTrail, copiesInPlay, isHazard, isRelic, repeatRisk, treasureText, turnSteps, undrawnRelics,
+  collectTrail, copiesInPlay, isHazard, isRelic, repeatRisk, roundsForMode, treasureText, turnSteps, undrawnRelics,
 } from '../shared/game.ts'
 import type { Board, CardId, Choice, Player, Profile } from '../shared/game.ts'
 
-import { danger, onDraw, resolveTurn, restriction, rewind, stageItems, startShop, type Expansion } from './shop.ts'
+import { danger, onDraw, resolveTurn, restriction, prepareMaps, protectRelics, stageItems, startShop, type Expansion } from './shop.ts'
 
 export type Game = {
   dlc?: Expansion
@@ -52,7 +52,7 @@ export function active(game: Game) {
 
 export function resetGame(game: Game) {
   const turn = game.board.turn
-  game.board = { ...emptyBoard(game.board.totalRounds), turn, shop: game.board.shop }
+  game.board = { ...emptyBoard(roundsForMode(game.board.totalRounds, game.board.shop)), turn, shop: game.board.shop }
   game.dlc = undefined
   game.deck = []
   game.decisions.clear()
@@ -63,6 +63,8 @@ export function resetGame(game: Game) {
 }
 
 export function beginStage(game: Game, solo: boolean, deal = expeditionDeck) {
+  if (!game.board.stage) game.board.totalRounds = roundsForMode(game.board.totalRounds, game.board.shop)
+  if(game.board.shop)prepareMaps(game)
   const { stage, totalRounds, turn, removedHazards, discovered } = game.board
   game.solo=solo
   if (stage >= totalRounds) throw new Error('本局已结束')
@@ -71,6 +73,7 @@ export function beginStage(game: Game, solo: boolean, deal = expeditionDeck) {
   }
   const b = game.board
   game.deck = deal(b)
+  protectRelics(game)
   b.deckSize = game.deck.length
   for (const p of game.players) {
     p.gain = p.bag = p.lost = 0
@@ -94,7 +97,6 @@ function endStage(game: Game, text: string) {
   b.phase = b.stage === b.totalRounds ? 'finished' : 'roundEnd'
   b.deadline = 0
   if (game.dlc) {
-    for (const a of game.dlc.accounts.values()) a.held = a.held.filter(h => h.id !== 1 || h.since >= b.stage)
     startShop(game, !!game.solo)
   }
   if (b.onTrail.length) {
@@ -125,11 +127,6 @@ function reveal(game: Game, solo: boolean, campers: Player[] = [], pickup = 0) {
   const explorers = active(game)
   b.drawCount = explorers.length
   const repeat = isHazard(id) && b.path.includes(id)
-  if(repeat && game.dlc && rewind(game,id)) {
-    b.turn++
-    b.deadline=solo?0:Date.now()+TURN_SECONDS*1000
-    return
-  }
   b.path.push(id)
   b.trailByCard.push(0)
   b.turn++
@@ -174,12 +171,20 @@ function reveal(game: Game, solo: boolean, campers: Player[] = [], pickup = 0) {
 
 function finishDanger(game:Game,id:typeof HAZARDS[number],solo:boolean) {
   const b=game.board
+  const previous=game.dlc!.step
   const result=danger(game,id)
   if(result==='wait'){
-    b.deadline=solo?0:Date.now()+TURN_SECONDS*1000
+    if(game.dlc!.step!==previous){
+      b.deadline=game.dlc!.step==='rewind'?Date.now()+10000:solo?0:Date.now()+TURN_SECONDS*1000
+    }
     return
   }
   clearChoices(game)
+  if(result==='rewound'){
+    b.turn++
+    b.deadline=solo?0:Date.now()+TURN_SECONDS*1000
+    return
+  }
   b.removedHazards.push(id)
   if(result==='continue'){
     b.path.pop()

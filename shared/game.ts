@@ -33,6 +33,9 @@ export function collectTrail(gems: readonly number[], campers: number) {
   return { each, remaining, trail: total - each * campers }
 }
 export const DEFAULT_ROUNDS = 5
+export const SHOP_MIN_ROUNDS = 8
+export const minRounds = (shop = false) => shop ? SHOP_MIN_ROUNDS : 1
+export const roundsForMode = (rounds: number, shop = false) => Math.max(rounds, minRounds(shop))
 export const STAGES = [
   '云雾石阶', '月影神庙', '翡翠深谷', '神鹰之巅', '日轮圣殿',
   '星辉古道', '黑曜石窟', '金豹祭坛', '天际悬桥', '黄金之城',
@@ -110,18 +113,18 @@ export type Player = Profile & {
   state: 'active' | 'safe' | 'lost'
   picked: boolean
 }
-export type Held = { id: number; uses: number; since: number; hazard?: HazardId; used?: number }
+export type Held = { id: number; uses: number; since: number; hazard?: HazardId; used?: number; paid?: number; inactive?: string; info?: string }
 export type Offer = { id: number; frozen?: boolean; sold?: boolean; reduction?: number; half?: boolean; price: number }
-export type Prompt = 'revise' | 'ticket' | 'escape' | 'goat'
+export type Prompt = 'rewind' | 'revise' | 'ticket' | 'escape' | 'goat'
 export type Market = {
-  stock: Offer[]; held: Held[]; refreshes: number; fee: number; ready: boolean
-  balance: number; deposit: number; debt: number; notice: string; readyCount: number; waiting: number
+  stock: Offer[]; held: Held[]; retired: Held[]; maps: RelicId[]; refreshes: number; fee: number; ready: boolean
+  balance: number; deposit: number; loanRounds: number; notice: string; readyCount: number; waiting: number
   target?: string; prompt?: Prompt; locked: boolean; traps: number[]; bounty?: string
 }
 export type Trade = {
   type: 'trade'; stage: number; turn: number
-  op: 'buy' | 'freeze' | 'refresh' | 'ready' | 'drop' | 'sell' | 'use' | 'withdraw' | 'bind' | 'respond'
-  id?: number; hazard?: HazardId; target?: string; amount?: number; answer?: Choice | 'skip'
+  op: 'buy' | 'freeze' | 'refresh' | 'ready' | 'drop' | 'sell' | 'use' | 'map' | 'bind' | 'respond'
+  id?: number; relic?: RelicId; hazard?: HazardId; target?: string; amount?: number; answer?: Choice | 'skip'
 }
 export type Board = {
   shop?: boolean

@@ -1,15 +1,16 @@
 import { useEffect, useRef } from 'react'
 import type { CSSProperties, ReactNode, ButtonHTMLAttributes } from 'react'
 import { ChevronDown, X } from 'lucide-react'
-import { CARDS, KINDS, MAX_ROUNDS, type CardId } from '../shared/game'
+import { CARDS, KINDS, MAX_ROUNDS, minRounds, type CardId } from '../shared/game'
 
-export function RoundSelect({ value, onChange, pending }: {
-  value: number; onChange?: (n: number) => void; pending: boolean
+export function RoundSelect({ value, onChange, pending, shop }: {
+  value: number; onChange?: (n: number) => void; pending: boolean; shop?: boolean
 }) {
+  const min = minRounds(shop)
   return <span className="round-select">
     {onChange ? <>
       <select aria-label="每局回合数" value={value} disabled={pending} onChange={e => onChange(Number(e.target.value))}>
-        {Array.from({ length: MAX_ROUNDS }, (_, i) => <option key={i} value={i + 1}>{i + 1} 回合</option>)}
+        {Array.from({ length: MAX_ROUNDS - min + 1 }, (_, i) => <option key={i} value={i + min}>{i + min} 回合</option>)}
       </select>
       <ChevronDown size={16} aria-hidden="true" />
     </> : <span>共 {value} 回合</span>}

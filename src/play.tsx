@@ -10,7 +10,7 @@ import {
 import { copy, type Send } from './session'
 import { type ShowCard } from './modals'
 import { Avatar, Button, Card, Modal, Ornament, RoundSelect } from './ui'
-import { MarketScreen, ShopToggle } from './shop'
+import { MarketScreen, MarketVeil, ShopToggle } from './shop'
 import { Route } from './route'
 import { GemFlights } from './gems'
 import { Awards, type Placement } from './awards'
@@ -55,7 +55,7 @@ export function Lobby({ view, send, pending, invite, notice }: RoomProps & {
     </div>
     <ShopToggle on={view.shop} pending={pending} change={host ? enabled=>send({type:'setShop',enabled}) : undefined}/>
     <div className="lobby-actions">
-      <RoundSelect value={view.totalRounds} pending={pending}
+      <RoundSelect value={view.totalRounds} shop={view.shop} pending={pending}
         onChange={host ? totalRounds => send({ type: 'setRounds', totalRounds }) : undefined} />
       {host ? <Button disabled={pending || online < 2} onClick={() => send({ type: 'start' })}>
         <Footprints />开始探险
@@ -112,6 +112,7 @@ function Decisions({ view, me, send, pending, frame }: PlayProps & { frame: Play
     returning ? `${frame.leaving.length} 人带着收获返回营地` :
     beat === 'deal' ? `正在翻开第 ${frame.view.path.length} 张牌` :
     disaster ? `第 ${view.path.indexOf(disaster) + 1}、${view.path.length} 张都是${CARDS[disaster].label}，远征终止` :
+    (view.market?.held.some(h=>h.id===63)&&view.path.length<=15?'金靴 · 现在撤退会丢弃全部背包钻石':'') ||
     view.market?.notice || drawMessage(view)
   return <section className="decision">
     <div className="current-caption" aria-live="polite">
@@ -239,6 +240,7 @@ function Expedition(props: PlayProps & { frame: Playback }) {
   }, [frame.view.turn])
   return <div className="board" data-beat={beat ?? 'ready'} data-fatal={view.disaster ? 'true' : undefined}
     data-landed={frame.landed || undefined}>
+    {beat==='market'&&<MarketVeil stage={view.stage}/>}
     <div className="panel stage-bar">
       <div className="stage">
         <MapPinned /><div><small>{view.solo ? '单人练习' : `房间 ${view.code}`} · 远征 {view.stage} / {view.totalRounds}</small><h2>{STAGES[view.stage - 1]}</h2></div>
@@ -345,8 +347,9 @@ function Standings({ view, send, me, pending, home, inspect }: PlayProps & { hom
   const canReplay = players.filter(p => p.online).length >= 2
   const [log, openLog] = useState(false)
   const [recap,setRecap]=useState(false)
+  const [enter,setEnter]=useState(true)
   const shopping=!finished && view.shop && !!view.market
-  if(shopping&&!recap)return <MarketScreen {...{view,send,pending}} recap={()=>setRecap(true)}/>
+  if(shopping&&!recap)return <MarketScreen {...{view,send,pending}} enter={enter} recap={()=>{setEnter(false);setRecap(true)}}/>
   const summary = <RoundSummary {...{ view, me, inspect, ranking }} />
   return <section className={finished ? 'panel results finale' : 'panel results'}>
     {finished ? <Awards ranking={ranking} me={me.id} rounds={view.totalRounds} /> : <>

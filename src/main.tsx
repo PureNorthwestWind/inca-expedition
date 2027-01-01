@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { BookOpen, CircleAlert, Compass, LogIn, LogOut, Maximize, Minimize, Pencil, PlayingCards, Plus, Volume2, VolumeX } from 'lucide-react'
-import { DEFAULT_ROUNDS, type CardId, type Profile } from '../shared/game'
+import { DEFAULT_ROUNDS, roundsForMode, type CardId, type Profile } from '../shared/game'
 import { Avatar, Button, Card, Ornament, RoundSelect } from './ui'
 import { ConfirmLeave, Details, Gallery, Invite, JoinModal, ProfileModal, Rules } from './modals'
 import { effect, getProfile, needsName, saveProfile, useGame } from './session'
@@ -31,7 +31,8 @@ function Scene() {
 function App() {
   const [profile, setProfile] = useState(getProfile)
   const [practiceShop,setPracticeShop] = useState(false)
-  const [practiceRounds, setPracticeRounds] = useState(DEFAULT_ROUNDS)
+  const [selectedRounds, setPracticeRounds] = useState(DEFAULT_ROUNDS)
+  const practiceRounds = roundsForMode(selectedRounds, practiceShop)
   const [popup, show] = useState<Popup>(inviteCode ? 'join' : null)
   const [detail, inspect] = useState<CardId | null>(null)
   const [muted, mute] = useState(() => localStorage.getItem('inca-muted') === '1')
@@ -87,8 +88,8 @@ function App() {
       </button> : <button className="nav back" onClick={() => show('exit')} aria-label="离开房间">
         <LogOut size={20} /><span>离开房间</span>
       </button>}
+      {view?.market && view.phase==='playing' && <Gear key={view.stage} {...{view,send,pending}}/>}
       <nav>
-        {view?.market && view.phase==='playing' && <Gear key={view.stage} {...{view,send,pending}}/>}
         <button className="nav" onClick={() => show('rules')} aria-label="游戏规则"><BookOpen /><span>游戏规则</span></button>
         <button className="nav" onClick={() => show('gallery')} aria-label="卡牌图鉴"><PlayingCards /><span>卡牌图鉴</span></button>
         <div className="nav-line" />
@@ -119,7 +120,7 @@ function App() {
         </div>
         <Ornament className="practice">
           <button disabled={pending} onClick={() => send({ type: 'practice', profile, totalRounds: practiceRounds, shop: practiceShop })}><Compass />单人练习</button>
-          <RoundSelect value={practiceRounds} onChange={setPracticeRounds} pending={pending} />
+          <RoundSelect value={practiceRounds} shop={practiceShop} onChange={setPracticeRounds} pending={pending} />
           <ShopToggle on={practiceShop} change={setPracticeShop} pending={pending}/>
         </Ornament>
       </div>

@@ -124,9 +124,10 @@ function Example() {
 export function Rules({ close, totalRounds }: Close & { totalRounds?: number }) {
   return <Modal title="游戏规则" wide onClose={close}>
     <div className="rules">
-      <p><b>可选 · 秘境行商</b>　单人练习或房主在开局前开启商店 DLC。每轮结束后可用营地钻石购买藏品，神器分数不能消费。购物会减少总分，末轮购物后结算。点击雪花可跨轮保留商品，每轮可刷新三次，依次花费 5、10、15 钻。联机时全员就绪或 90 秒后继续。</p>
+      <p><b>可选 · 秘境行商</b>　单人练习或房主在开局前开启商店 DLC，每局 8–10 回合。每轮结束后可用营地钻石购买藏品，神器分数不能消费。购物会减少总分，末轮购物后结算。点击雪花可跨轮保留商品，每轮可付费刷新三次，依次花费 5、10、15 钻。联机时全员就绪或 90 秒后继续。</p>
+      <p>前三回合有 6 格，只售原价低于 25 钻的藏品。第 4 回合起有 8 格，低于 20 钻的占 3 格，20 或 25 钻的占 3 格，高于 25 钻的占 2 格。此时起可获得「收藏家的橱柜」，再增加 2 个高价槽位。某档缺货时从其余藏品中随机补位。</p>
       <p>探索中打开顶部行囊，在选择行动前使用藏品或安排触发效果。永久藏品最多 5 件，消耗品 3 件，陷阱 2 件。诅咒不可主动丢弃。存入无底洞和绑定同伴可在对应藏品详情中操作。</p>
-      <p className="intro">2–8 人同行，{totalRounds ? `本局共 ${totalRounds} 回合` : `每局可选 1–${MAX_ROUNDS} 回合，默认 ${DEFAULT_ROUNDS} 回合`}。每回合远征一次。每颗带回营地的宝石得 1 分，加上带回的神器分值，总分最高者获胜。同分共享胜利。</p>
+      <p className="intro">2–8 人同行，{totalRounds ? `本局共 ${totalRounds} 回合` : `关闭商店时每局可选 1–${MAX_ROUNDS} 回合，默认 ${DEFAULT_ROUNDS} 回合`}。每回合远征一次。每颗带回营地的宝石得 1 分，加上带回的神器分值，总分最高者获胜。同分共享胜利。</p>
       <h3>01　看清刚翻开的牌</h3>
       <p>每轮有 {TREASURE_DECK.length} 张宝藏卡，{treasurePoints}。开局时{hazardNames}各 {HAZARD_COPIES} 张。前 {RELICS.length} 轮每轮新增 1 张神器卡，分值依次为 {relicValues} 分。之后不再新增，未翻开的神器仍会洗入下一轮牌堆。</p>
       <div className="rule-cards">

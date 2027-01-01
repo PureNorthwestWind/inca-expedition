@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useReducer, useState } from 'react'
 import { CARDS, STEP_MS, collectTrail, turnSteps, type View } from '../shared/game'
 
 // Keep the server snapshot intact. Only advance the displayed turn after its motions finish.
-export const durations = { ...STEP_MS, danger: 440, loss: 920, home: 520 }
+export const durations = { ...STEP_MS, danger: 440, loss: 920, home: 520, market: 460 }
 type Beat = keyof typeof durations
 export const flightMs = { collect: 650, bank: 410, share: 610 }
 export type Transfer = keyof typeof flightMs
@@ -49,6 +49,7 @@ function transition(view: View, previous?: View): Playback {
   frame.beats = turnSteps(frame.leaving.length, frame.pickup?.each ?? 0, banking, moved ? frame.share : null)
   if (view.disaster) frame.beats.push('danger', 'loss')
   else if (!moved && frame.leaving.length) frame.beats.push('home')
+  if (view.phase==='roundEnd' && view.market) frame.beats.push('market')
   return frame
 }
 

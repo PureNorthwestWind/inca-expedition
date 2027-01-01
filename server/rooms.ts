@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto'
 import type { Server as HttpServer } from 'node:http'
 import { Server, type Socket } from 'socket.io'
-import { AVATARS, MAX_PLAYERS, MAX_ROUNDS } from '../shared/game.ts'
+import { AVATARS, MAX_PLAYERS, MAX_ROUNDS, minRounds, roundsForMode } from '../shared/game.ts'
 import type { Action, Player, Profile, Result, ToClient, ToServer } from '../shared/game.ts'
 import { active, beginStage, botChoice, choose, emptyBoard, expeditionDeck, newPlayer, resetGame, settle } from './engine.ts'
 import type { Game } from './engine.ts'
@@ -21,9 +21,10 @@ type Room = Game & {
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const HOST_GRACE_MS = 5000
 
-function validateRounds(count: number) {
-  if (!Number.isInteger(count) || count < 1 || count > MAX_ROUNDS) {
-    throw new Error(`每局回合数须为 1 到 ${MAX_ROUNDS} 之间的整数`)
+function validateRounds(count: number, shop = false) {
+  const min = minRounds(shop)
+  if (!Number.isInteger(count) || count < min || count > MAX_ROUNDS) {
+    throw new Error(`每局回合数须为 ${min} 到 ${MAX_ROUNDS} 之间的整数`)
   }
   return count
 }
@@ -106,10 +107,12 @@ function processAction(room: Room, p: Player, action: Action, deal: typeof exped
   if (p.id !== room.host) throw new Error('只有房主可以执行此操作')
   if ((b.phase === 'lobby'||b.phase === 'finished') && action.type === 'setShop') {
     b.shop=action.enabled===true
+    // The scoreboard still describes the completed game until reset.
+    if (b.phase === 'lobby') b.totalRounds = roundsForMode(b.totalRounds, b.shop)
     return
   }
   if (b.phase === 'lobby' && action.type === 'setRounds') {
-    b.totalRounds = validateRounds(action.totalRounds)
+    b.totalRounds = validateRounds(action.totalRounds, b.shop)
     return
   }
   if (b.phase === 'lobby' && action.type === 'addBot') return addBot(room)
