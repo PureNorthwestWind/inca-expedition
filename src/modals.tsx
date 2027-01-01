@@ -2,13 +2,14 @@ import { useState } from 'react'
 import { ArrowRight, Check, ChevronLeft, ChevronRight, Copy, LogIn, Shuffle } from 'lucide-react'
 import {
   CARDS, CARD_IDS, AVATARS, HAZARDS, HAZARD_COPIES, KINDS, RELICS,
-  DEFAULT_ROUNDS, MAX_ROUNDS, TREASURES, TREASURE_COPIES, TREASURE_DECK, TURN_SECONDS, type CardId, type Kind, type Profile,
+  DEFAULT_ROUNDS, MAX_ROUNDS, TREASURES, TREASURE_COPIES, TREASURE_DECK, TURN_SECONDS, type CardId, type Kind, type Profile, type View,
 } from '../shared/game'
+import { item } from '../shared/shop'
 import { copy, type Send } from './session'
 import { Avatar, Button, Card, Modal } from './ui'
 
 type Close = { close: () => void }
-export type ShowCard = (id: CardId) => void
+export type ShowCard = (id: CardId, node?: number) => void
 
 export function ProfileModal({ initial, save, close, title = '探险家档案', action = '保存档案', note, pending = false }: Close & {
   initial: Profile; save: (p: Profile) => void | Promise<void>; title?: string; action?: string; note?: string; pending?: boolean
@@ -125,7 +126,7 @@ export function Rules({ close, totalRounds }: Close & { totalRounds?: number }) 
   return <Modal title="游戏规则" wide onClose={close}>
     <div className="rules">
       <p><b>可选 · 秘境行商</b>　单人练习或房主在开局前开启商店 DLC，每局 8–10 回合。每轮结束后可用营地钻石购买藏品，神器分数不能消费。购物会减少总分，末轮购物后结算。点击雪花可跨轮保留商品，每轮可付费刷新三次，依次花费 5、10、15 钻。联机时全员就绪或 90 秒后继续。</p>
-      <p>前三回合有 6 格，只售原价低于 25 钻的藏品。第 4 回合起有 8 格，低于 20 钻的占 3 格，20 或 25 钻的占 3 格，高于 25 钻的占 2 格。此时起可获得「收藏家的橱柜」，再增加 2 个高价槽位。某档缺货时从其余藏品中随机补位。</p>
+      <p>前三回合有 6 格，只售原价低于 25 钻的藏品。第 4 回合起有 8 格，低于 20 钻的占 3 格，20 或 25 钻的占 3 格，高于 25 钻的占 2 格。此时起可获得「收藏家橱柜」，再增加 2 个高价槽位。某档缺货时从其余藏品中随机补位。</p>
       <p>探索中打开顶部行囊，在选择行动前使用藏品或安排触发效果。永久藏品最多 5 件，消耗品 3 件，陷阱 2 件。诅咒不可主动丢弃。存入无底洞和绑定同伴可在对应藏品详情中操作。</p>
       <p className="intro">2–8 人同行，{totalRounds ? `本局共 ${totalRounds} 回合` : `关闭商店时每局可选 1–${MAX_ROUNDS} 回合，默认 ${DEFAULT_ROUNDS} 回合`}。每回合远征一次。每颗带回营地的宝石得 1 分，加上带回的神器分值，总分最高者获胜。同分共享胜利。</p>
       <h3>01　看清刚翻开的牌</h3>
@@ -175,13 +176,25 @@ export function Gallery({ close, inspect }: Close & { inspect: ShowCard }) {
   </Modal>
 }
 
-export function Details({ id, inspect, close }: Close & { id: CardId; inspect: ShowCard }) {
+export function Details({ id, node, view, inspect, close }: Close & { id: CardId; node?: number; view?: View|null; inspect: ShowCard }) {
+  const traps = view?.market?.traps.filter(t=>t.node===node) ?? []
   const card = CARDS[id]
   const cycle = (step: number) => {
     const ids = CARD_IDS.filter(other => CARDS[other].kind === card.kind)
     inspect(ids[(ids.indexOf(id) + step + ids.length) % ids.length])
   }
   return <Modal title={KINDS[card.kind]} onClose={close}>
+    {!!traps.length && <section className="trap-list">
+      <h3>第 {node} 张 · 已设置的陷阱</h3>
+      {traps.map(t=>{
+        const owner=view!.players.find(p=>p.id===t.owner)!
+        return <div key={t.owner+'-'+t.id}>
+          <img src={'/shop/'+String(t.id).padStart(2,'0')+'.svg'} alt=""/>
+          <div><strong>{owner.name}{owner.id===view!.me?'（你）':''} · {item(t.id).name}</strong>
+            <p>{item(t.id).effect}</p></div>
+        </div>
+      })}
+    </section>}
     <div className="detail" onKeyDown={e => {
       if (e.key === 'ArrowRight') cycle(1)
       if (e.key === 'ArrowLeft') cycle(-1)

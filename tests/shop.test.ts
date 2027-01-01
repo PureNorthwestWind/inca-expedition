@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { active, beginStage, choose, emptyBoard, newPlayer, settle, type Game } from '../server/engine.ts'
 import { expire, finalAccounts, marketView, stageItems, trade } from '../server/shop.ts'
 import { charges, item, sale } from '../shared/shop.ts'
-import { items } from '../shared/items.ts'
+import { catalogue, items } from '../shared/items.ts'
 import type { CardId, Choice, Trade } from '../shared/game.ts'
 
 function setup(ids: number[], cards: CardId[]=['hoard','pearls'], count=2) {
@@ -27,29 +27,35 @@ function setup(ids: number[], cards: CardId[]=['hoard','pearls'], count=2) {
 
 test('catalogue IDs, revised prices and charge limits',()=>{
   assert.deepEqual(items.map(t=>t.id),Array.from({length:75},(_,i)=>i+1))
+  assert.deepEqual(catalogue.map(t=>t.listNo),items.map(t=>t.id))
+  assert.equal(catalogue[0].name,'“隐秘小径”')
+  assert.equal(catalogue[71].name,'“诅咒娃娃”')
+  assert.equal(catalogue[74].price,50)
   assert.equal(item(36).name,'地质勘察笔记')
-  assert.deepEqual([2,12,28,33,51,57,62,63,69,71].map(i=>item(i).price),[15,15,25,25,5,10,25,30,30,10])
+  assert.deepEqual([2,12,28,33,51,57,62,63,69,71].map(i=>item(i).price),[20,15,15,25,10,20,25,30,30,10])
   assert.deepEqual([44,45,51,69,70].map(charges),[2,3,3,2,1])
 })
 
 test('scouting snapshots include first draw, hide repeats and stay private',()=>{
   const {view,step}=setup([22,23,24,28],['hoard','spider','pearls','spider','ruby','fire','cup','garnet','rocks','fire','viper'])
   const intel=()=>view().held.map(h=>h.info)
-  assert.deepEqual(intel(),['前十张有 5 张灾难','前十张有神器','前五张宝藏总值 20','前十张灾难类别 · 火焰、落石、蜘蛛'])
+  assert.deepEqual(intel(),['前15张有 6 张灾难','前15张有神器，本回合带回神器得分 +20%',undefined,'前15张灾难类别 · 火焰、落石、蜘蛛、毒蛇，前10张宝藏每张 +8 钻'])
   assert.equal(view(1).notice,'')
   step()
-  assert.equal(intel()[0],'前十张有 5 张灾难')
+  assert.equal(intel()[0],'前15张有 6 张灾难')
 })
 
-test('blood contract needs five, spends three and only buffs a shared treasure',()=>{
+test('blood contract needs three, spends three and only buffs a shared treasure',()=>{
   const {begin,step,p}=setup([12],['ruby'])
-  p.score=4
+  p.score=2
   step('camp','camp')
   begin(['hoard'])
-  assert.deepEqual([p.score,p.bag],[4,8])
+  assert.deepEqual([p.score,p.bag],[2,8])
+  p.score=3
+  p.bag=0
   step('camp','camp')
   begin(['hoard','hoard'])
-  assert.deepEqual([p.score,p.bag],[9,12])
+  assert.deepEqual([p.score,p.bag],[0,12])
   step('explore','camp')
   assert.equal(p.bag,29)
 })
@@ -93,7 +99,7 @@ test('each trap spends a path charge, excess traps still collect tolls',()=>{
   for(let i=1;i<5;i++){give(i,43);action('use',43,{},i)}
   step('camp')
   assert.equal(view().retired[0].id,51)
-  assert.equal(p.score,19)
+  assert.equal(p.score,20)
   assert.equal(other.score,0)
 })
 
@@ -137,11 +143,11 @@ test('half price rounds up, resale uses actual paid amount, cabinet adds two imm
   g.board.stage=4
   step('camp','camp')
   p.score=100
-  account().stock=[2,13,20,56,4,9,8,22].map(id=>({id,price:item(id).price,half:id===2}))
+  account().stock=[23,13,20,56,4,9,8,22].map(id=>({id,price:item(id).price,half:id===23}))
   assert.equal(view().stock[0].price,8)
-  action('buy',2)
+  action('buy',23)
   assert.equal(sale(account().held[1]),5)
-  action('sell',2)
+  action('sell',23)
   assert.equal(p.score,97)
   const page=view().stock.map(s=>s.id)
   action('buy',56)
@@ -159,17 +165,17 @@ test('loan excludes relic scores, expires after two settlements and cannot be fr
   g.board.stage=5
   step('camp','camp')
   p.score=100
-  account().stock=[{id:57,price:10}]
+  account().stock=[{id:57,price:20}]
   action('buy',57)
-  assert.equal(p.score,130)
+  assert.equal(p.score,120)
   for(let i=0;i<2;i++){
     begin(['cup','pearls'])
     p.bag=10
     step('camp','explore');step('camp')
-    assert.equal(p.score,130+(i+1)*11)
+    assert.equal(p.score,120+(i+1)*11)
   }
   assert.equal(view().loanRounds,0)
-  account().stock=[{id:57,price:10,frozen:true}]
+  account().stock=[{id:57,price:20,frozen:true}]
   assert.throws(()=>action('buy',57))
   begin(['pearls']);step('camp','camp')
   assert.ok(!view().stock.some(h=>h.id===57))
@@ -334,12 +340,12 @@ test('stage four moves frozen offers to their price tier without losing their di
   g.board.stage=3
   step('camp','camp')
   p.score=100
-  account().stock=[4,5,6,2,13,20].map(id=>({id,price:item(id).price,frozen:true}))
+  account().stock=[4,5,6,23,13,20].map(id=>({id,price:item(id).price,frozen:true}))
   begin(['pearls'])
   step('camp','camp')
   const frozen=view().stock.slice(0,6)
-  assert.deepEqual(frozen.map(s=>s.id),[2,13,20,4,5,6])
-  assert.ok(frozen.every(s=>s.frozen&&s.price===item(s.id).price-5))
+  assert.deepEqual(frozen.map(s=>s.id),[23,13,20,4,5,6])
+  assert.ok(frozen.every(s=>s.frozen&&s.price===item(s.id).price-10))
   assert.ok(view().stock.slice(6).every(s=>item(s.id).price>25))
   action('refresh')
   assert.deepEqual(view().stock.slice(0,6),frozen)
@@ -376,4 +382,149 @@ test('exhausted premium pool backfills all cabinet slots without duplicates or o
     assert.ok(view().stock.slice(0,3).every(s=>s.price<20))
     assert.ok(view().stock.slice(3,6).every(s=>s.price===20||s.price===25))
   }
+})
+
+test('weighted shares use only the first five treasure draws, preserving the remainder',()=>{
+  const {p,other,g,step,view}=setup([24,30],['pearls','spider','cup','hoard','hoard','hoard','hoard','hoard'])
+  assert.deepEqual([p.bag,other.bag,g.board.trail],[1,0,2])
+  assert.deepEqual(g.board.weightedShares,{[p.id]:1,[other.id]:0})
+  step();step()
+  for(let i=0;i<4;i++)step()
+  assert.deepEqual([p.bag,other.bag,g.board.trail],[45,20,10])
+  assert.ok(view().held[0].inactive)
+  step()
+  assert.equal(g.board.weightedShares,undefined)
+  assert.deepEqual([p.bag,other.bag,g.board.trail],[53,28,12])
+  const multi=setup([24],['ruby','hoard'],3)
+  multi.give(1,24)
+  multi.step()
+  assert.deepEqual(multi.g.players.map(p=>p.bag),[6,6,3])
+  assert.equal(multi.g.board.trail,3)
+})
+
+test('prophesied hazards count distinct types in 15 cards, and pay on only ten treasures',()=>{
+  const {g,p,other,step,view}=setup([22,28,30],[...Array(11).fill('ruby'),'spider','fire','fire','viper','rocks'])
+  assert.equal(view().held[0].info,'前15张有 4 张灾难')
+  for(let i=1;i<11;i++)step()
+  assert.deepEqual([p.bag,other.bag,g.board.trail],[60,0,11])
+})
+
+test('beetle counts each relic in the first 15, resets and scores no spendable currency',()=>{
+  const {begin,p,step,view}=setup([23],['cup',...Array(13).fill('ruby'),'moon','mask'])
+  step('camp')
+  assert.deepEqual([p.score,view().balance],[7,0])
+  step('camp')
+  begin(['moon','ruby'])
+  step('camp')
+  assert.deepEqual([p.score,view().balance],[16,0])
+})
+
+test('statue purchase requires two distinct hazards and adjusts the protected amount after rounding',()=>{
+  const {account,action,step,p,begin,view}=setup([2,68],['spider'])
+  step('camp','camp')
+  p.score=15
+  account().stock=[{id:17,price:15}]
+  assert.throws(()=>action('buy',17))
+  assert.throws(()=>action('buy',17,{protection:['fire','fire']}))
+  assert.equal(p.score,15)
+  action('buy',17,{protection:['fire','viper']})
+  assert.deepEqual(view().held.at(-1)?.protection,['fire','viper'])
+  for(const [i,id] of (['fire','viper','rocks'] as const).entries()){
+    const before:number=p.score
+    begin([id,id])
+    p.bag=23
+    step()
+    const protectedValue=i===2?0:Math.floor(Math.floor(17*(100+15*(i+2))/100)*7/10)
+    assert.deepEqual([p.score-before,p.lost],[25+protectedValue,23-protectedValue])
+  }
+})
+
+test('emergency return collects trail and relics once, keeps exploring and excludes only that payout from the loan',()=>{
+  const {g,account,action,p,view,step}=setup([3,2,23,32,36,63,67,68,57],['hoard','cup','pearls'])
+  account().loanRounds=2
+  step()
+  p.bag=18
+  action('use',3)
+  // (18 bag + 2 trail) * 1.15 + 20 notebook, plus 6 non-cash relic points
+  assert.deepEqual([p.score,view().balance,p.bag,p.state,p.picked],[49,43,0,'active',false])
+  assert.deepEqual([g.board.trail,g.board.trailByCard,g.board.onTrail,p.relics],[0,[0,0],[],['cup']])
+  assert.throws(()=>action('use',3))
+  step()
+  assert.equal(p.bag,2)
+  p.score+=10
+  step('camp','camp')
+  assert.equal(p.score,55)
+  assert.equal(view().loanRounds,1)
+  const empty=setup([3],['cup'])
+  empty.action('use',3)
+  assert.equal(empty.p.score,5)
+})
+
+test('emergency return triggers trial and medal only once, then resets the failure streak',()=>{
+  const {account,action,step,p}=setup([3,9,13,19],['fire','spider','viper'])
+  account().streak=3
+  step();step()
+  assert.equal(p.bag,10)
+  action('use',3)
+  assert.equal(p.score,115)
+  step('camp','camp')
+  assert.equal(p.score,115)
+})
+
+test('gloves cap successful pickups at ten, boots cap at twenty and both reset',()=>{
+  const {p,g,step,begin}=setup([29,63],['pearls',...Array(20).fill('ruby')])
+  for(let i=1;i<21;i++)step()
+  assert.deepEqual([p.bag,g.board.trail],[31,10])
+  step('camp','camp')
+  begin(['ruby'])
+  assert.deepEqual([p.bag,g.board.trail],[2,0])
+})
+
+test('toll station takes two, can be placed once per stage, and retires after two uses',()=>{
+  const {action,step,view,p,begin}=setup([43],['hoard','pearls'])
+  for(let i=0;i<2;i++){
+    if(i)begin(['hoard','pearls'])
+    const before:number=p.score
+    action('use',43)
+    step('explore','camp')
+    assert.equal(p.score-before,2)
+    assert.throws(()=>action('use',43))
+    step('camp')
+  }
+  assert.equal(view().retired[0].id,43)
+})
+
+test('frozen discounts can reach zero, badge and half price round up only once',()=>{
+  const {p,account,action,view,step,begin}=setup([52,60],['pearls'])
+  step('camp','camp')
+  account().stock=[{id:2,price:20,half:true},{id:51,price:10,frozen:true}]
+  assert.deepEqual(view().stock.map(s=>s.price),[9,9])
+  begin(['pearls']);step('camp','camp')
+  assert.equal(view().stock.find(s=>s.id===51)?.price,0)
+  p.score=0
+  action('buy',51)
+  assert.equal(account().held.at(-1)?.paid,0)
+})
+
+test('gluttony adds 30 percent in a group and fang pays two when alone',()=>{
+  const {p,step}=setup([6,67],['hoard','hoard'])
+  assert.equal(p.bag,10)
+  step('explore','camp')
+  assert.equal(p.bag,29)
+})
+
+test('placed traps are public by owner and node, private plans stay private and marks reset',()=>{
+  const {action,give,view,step,begin,p,other}=setup([43,21],['hoard','pearls'],3)
+  give(1,4)
+  action('use',43)
+  action('use',4,{},1)
+  action('use',21)
+  const marks=[{owner:p.id,node:1,id:43},{owner:other.id,node:1,id:4}]
+  for(let i=0;i<3;i++)assert.deepEqual(view(i).traps,marks)
+  assert.equal(view(2).notice,'')
+  step()
+  assert.deepEqual(view(2).traps,marks)
+  step('camp','camp','camp')
+  begin(['pearls'])
+  assert.deepEqual(view(2).traps,[])
 })

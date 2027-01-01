@@ -2,8 +2,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Backpack, BookOpen, Check, Lock, RefreshCw, Snowflake, Store, X, ChevronLeft, ChevronRight } from 'lucide-react'
 import { CARDS, HAZARDS, SHOP_MIN_ROUNDS, type Trade, type View, type HazardId } from '../shared/game'
-import { items, type Kind } from '../shared/items'
+import { catalogue, type Kind } from '../shared/items'
 import { BASE_SLOTS, FULL_SHOP_STAGE, capacity, count, item, sale, targeted, usable } from '../shared/shop'
+import { Countdown, useDialog } from './feedback'
 import { Modal } from './ui'
 import type { Send } from './session'
 import './shop.css'
@@ -21,21 +22,36 @@ export function ShopToggle({on,change,pending}:{on?:boolean;change?:(enabled:boo
     title={`开启后至少 ${SHOP_MIN_ROUNDS} 回合，每次远征结束后可用营地钻石购买藏品`} onClick={()=>change?.(!on)}>
     <Store size={16}/>商店 DLC · {on?'开':'关'}</button>
 }
-function Time({deadline}:{deadline:number}){
-  const [now,setNow]=useState(Date.now)
+function Wallet({balance}:{balance:number}){
+  const [shown,show]=useState(balance)
+  const current=useRef(balance)
   useEffect(()=>{
-    if(!deadline)return
-    const timer=setInterval(()=>setNow(Date.now()),500)
-    return ()=>clearInterval(timer)
-  },[deadline])
-  return deadline?<span className="dlc-time">{Math.max(0,Math.ceil((deadline-now)/1000))} 秒</span>:null
+    const from=current.current
+    if(from===balance)return
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches){
+      show(current.current=balance)
+      return
+    }
+    const start=performance.now(), duration=Math.min(850,350+Math.abs(balance-from)*12)
+    let frame=0
+    function tick(now:number){
+      const progress=Math.min(1,Math.max(0,(now-start)/duration))
+      current.current=balance+Math.round((from-balance)*(1-progress)**2)
+      show(current.current)
+      if(progress<1)frame=requestAnimationFrame(tick)
+    }
+    frame=requestAnimationFrame(tick)
+    return ()=>cancelAnimationFrame(frame)
+  },[balance])
+  return <div className="wallet" aria-label={'可用钻石 '+balance} data-paying={shown>balance||undefined}>
+    <img src="/art/gem.svg" alt="可用钻石"/><span aria-hidden="true">{shown}</span>
+  </div>
 }
 function Cost({n}:{n:number}){return <span className="cost"><img alt="钻石" src="/art/gem.svg"/>{n}</span>}
 function Sheet({title,close,children,large=false}:{title:string;close:()=>void;children:ReactNode;large?:boolean}){
-  const ref=useRef<HTMLDialogElement>(null)
-  useEffect(()=>{ref.current?.showModal()},[])
-  return <dialog id={large?'library':'detail'} ref={ref} onCancel={close} onClick={e=>{if(e.target===e.currentTarget)close()}}>
-    <div><div className="detailsHead">{title}<button aria-label="关闭" onClick={close}><X/></button></div>{children}</div>
+  const ref=useDialog()
+  return <dialog id={large?'library':'detail'} ref={ref} aria-label={title} onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===e.currentTarget)close()}}>
+    <div><div className="detailsHead">{title}<Countdown/><button aria-label="关闭" onClick={close}><X/></button></div>{children}</div>
   </dialog>
 }
 export function MarketVeil({stage,opening=false,covered=false}:{stage:number;opening?:boolean;covered?:boolean}){
@@ -48,6 +64,7 @@ export function MarketVeil({stage,opening=false,covered=false}:{stage:number;ope
 
 export function MarketScreen({view:v,send,pending,recap,enter}:Props & {recap:()=>void;enter:boolean}){
   const [intro,setIntro]=useState(enter)
+  const [leaving,setLeaving]=useState(false)
 
   const [root,setRoot]=useState<HTMLElement|null>(null)
   useEffect(()=>{
@@ -58,7 +75,7 @@ export function MarketScreen({view:v,send,pending,recap,enter}:Props & {recap:()
   const [mode,setMode]=useState<'shop'|'pack'|'atlas'>('shop')
   const [filter,setFilter]=useState<Kind|'全部'>('全部')
   const [id,select]=useState(0)
-  const [hazard,setHazard]=useState<HazardId>('spider')
+  const [protection,setProtection]=useState<[HazardId,HazardId]>(['spider','viper'])
   const [target,setTarget]=useState('')
   const [confirm,setConfirm]=useState(false)
   const a=v.market!,stock=a.stock,bag=a.held,locked=pending||a.ready
@@ -70,9 +87,9 @@ export function MarketScreen({view:v,send,pending,recap,enter}:Props & {recap:()
   function close(){select(0);setConfirm(false)}
   function open(name:typeof mode){close();setFilter('全部');setMode(name)}
   async function trade(r:Request){
-    if(await act(v,send,r)){close();if(r.op!=='drop'&&r.op!=='sell')setMode('shop')}
+    if(await act(v,send,r)){setLeaving(false);close();if(r.op!=='drop'&&r.op!=='sell')setMode('shop')}
   }
-  const list=mode==='pack'?bag.map(h=>item(h.id)):items
+  const list=mode==='pack'?bag.map(h=>item(h.id)):catalogue
   const issue=a.ready?'已就绪':offer?.sold?'已售出':a.balance<price?'钻石不足':held?'已持有':
     id!==55&&t&&count(bag,t.kind)>=capacity[t.kind]?'行囊已满':''
   useEffect(()=>{
@@ -90,7 +107,7 @@ export function MarketScreen({view:v,send,pending,recap,enter}:Props & {recap:()
           <>{s&&s.price<it.price&&<span className="old">{it.price}</span>}<Cost n={s?.price??it.price}/></>}</span>
       </button>
       {shop?!s?.sold&&<button className="freeze" disabled={locked} title={s?.frozen?'解冻':'冻结 · 刷新和换轮保留'}
-        aria-label={(s?.frozen?'解冻':'冻结')+it.name} onClick={()=>trade({op:'freeze',id:n})}><Snowflake/></button>:<span className="num">{number(n)}</span>}
+        aria-label={(s?.frozen?'解冻':'冻结')+it.name} onClick={()=>trade({op:'freeze',id:n})}><Snowflake/></button>:<span className="num">{number(it.listNo)}</span>}
     </div>
   }
   return <>
@@ -98,9 +115,10 @@ export function MarketScreen({view:v,send,pending,recap,enter}:Props & {recap:()
     <iframe className={'shop-frame'+(intro&&root?' emerging':'')} title="秘境行商" src="/shop/counter.html" onLoad={e=>setRoot(e.currentTarget.contentDocument?.getElementById('market-root')??null)}/>
     {root&&createPortal(<>
       <header><div className="brand"><div className="crest"/><div><h1>秘境行商</h1><div className="sub">印 加 秘 境　 /　远 征 补 给</div></div></div>
-        <div className="stage"><span>第 {number(v.stage)} / {number(v.totalRounds)} 回合</span><Time deadline={v.deadline}/></div>
+        <div className="stage"><span>第 {number(v.stage)} / {number(v.totalRounds)} 回合</span></div>
+        <Countdown/>
         <button id="atlas" onClick={()=>open('atlas')}><BookOpen className="ico"/>藏品图鉴</button>
-        <div className="wallet"><img src="/art/gem.svg" alt="可用钻石"/>{a.balance}</div>
+        <Wallet balance={a.balance}/>
       </header>
       <section id="market"><div className="row"><h2>本轮货架</h2><span id="slots">{number(stock.filter(s=>!s.sold).length)} / {number(stock.length)}</span>
         <div className="line"/>
@@ -112,8 +130,20 @@ export function MarketScreen({view:v,send,pending,recap,enter}:Props & {recap:()
       </section>
       <footer><button id="reset" onClick={recap}>本轮结算</button><button id="pack" onClick={()=>open('pack')}><Backpack className="ico"/>行囊 · {bag.length}
         {kinds.map(k=><span className="stock" key={k}>{k}<strong>{count(bag,k)}{isFinite(capacity[k])?'/'+capacity[k]:''}</strong></span>)}</button>
-        <div className="line"/><button className="gold" id="next" disabled={locked} onClick={()=>trade({op:'ready'})}>
+        <div className="line"/><button className="gold" id="next" disabled={locked} onClick={()=>setLeaving(true)}>
           {a.ready?'已就绪':last?'结束购物':'准备出发'}{!v.solo&&' '+a.readyCount+'/'+a.waiting}</button></footer>
+      {leaving&&!a.ready&&<Sheet title={last?'结束购物？':'离开商店？'} close={()=>setLeaving(false)}>
+        <div className="checkout">
+          <Store aria-hidden="true"/>
+          <h3>{last?'确认结束本局购物吗？':'准备好出发了吗？'}</h3>
+          <p>还剩 <Cost n={a.balance}/>，确认后本轮不能再购买或刷新商品。</p>
+          {!!a.maps.length&&<p>未选择的地图将自动放回分值最高的可选神器。</p>}
+        </div>
+        <div className="actions">
+          <button onClick={()=>setLeaving(false)}>继续购物</button>
+          <button className="gold" disabled={locked} onClick={()=>trade({op:'ready'})}>{last?'确认结束':'确认出发'}</button>
+        </div>
+      </Sheet>}
       {mode!=='shop'&&<Sheet title={mode==='pack'?'我的行囊':'藏品图鉴 · 75'} large close={()=>open('shop')}>
         <div className="tools">{mode==='atlas'?(['全部',...kinds] as const).map(k=><button key={k} className={filter===k?'on':''} onClick={()=>setFilter(k)}>{k}</button>):
         <span>可用 {a.balance} 钻　存入 {a.deposit} 钻　契约剩余 {a.loanRounds} 轮</span>}</div>
@@ -121,16 +151,21 @@ export function MarketScreen({view:v,send,pending,recap,enter}:Props & {recap:()
       </Sheet>}
       {t&&<Sheet title={mode==='shop'?'购买藏品':'藏品详情'} close={close}>
         <div className="detailBody" data-kind={t.kind}><div className="hero"><img src={art(id)} alt=""/></div>
-          <div className="copy"><span className="tag">◇ {t.kind}　{held?.hazard&&CARDS[held.hazard].name}</span>
+          <div className="copy"><span className="tag">◇ {t.kind}　{held?.protection?.map(k=>CARDS[k].label).join('、')}</span>
             <h3>{t.name}</h3><p>{t.effect}</p>{t.note&&<p className="note">{t.note}</p>}
             {id===56&&<p className="note">第 {FULL_SHOP_STAGE} 回合起可获得。新增两格优先售卖原价高于 25 钻的藏品。</p>}
-            {mode==='shop'&&id===17&&<select aria-label="指定灾难" value={hazard} onChange={e=>setHazard(e.target.value as HazardId)}>
-              {HAZARDS.map(k=><option key={k} value={k}>{CARDS[k].name}</option>)}</select>}
+            {mode==='shop'&&id===17&&<div>防护灾难（选两种）<br/>{protection.map((hazard,i)=>
+              <select key={i} aria-label={'防护灾难 '+(i+1)} value={hazard} onChange={e=>{
+                const next=e.target.value as HazardId
+                setProtection(i===0?[next,protection[1]]:[protection[0],next])
+              }}>
+                {HAZARDS.map(k=><option key={k} value={k} disabled={k===protection[1-i]}>{CARDS[k].name}</option>)}
+              </select>)}</div>}
           </div></div>
         <div className="actions">
           {mode==='shop'?<><span>持有 <Cost n={a.balance}/></span>
             {!offer?.sold&&<button disabled={locked} onClick={()=>trade({op:'freeze',id})}><Snowflake className="ico"/>{offer?.frozen?'解冻':'冻结'}</button>}
-            <button className="gold" disabled={locked||!!issue} onClick={()=>trade({op:'buy',id,hazard})}>{issue||'确认购买'} <Cost n={price}/></button></>:
+            <button className="gold" disabled={locked||!!issue} onClick={()=>trade({op:'buy',id,protection:id===17?protection:undefined})}>{issue||'确认购买'} <Cost n={price}/></button></>:
             mode==='pack'&&held&&!a.ready?<>{id===75&&<span>终局自动取回 · 已存 {a.deposit} 钻</span>}
             {id===42&&!!a.maps.length&&<><span>未指定时自动选择最高分</span>
               {a.maps.map(relic=><button disabled={pending} key={relic} onClick={()=>trade({op:'map',relic})}>
@@ -179,6 +214,7 @@ export function Gear({view:v,send,pending}:Props){
   const [order]=useState(()=>[...a.held,...a.retired].map(it=>it.id))
   const gear=[...a.held,...a.retired].sort((x,y)=>order.indexOf(x.id)-order.indexOf(y.id))
   const h=gear.find(it=>it.id===id)
+  const mine=a.traps.filter(t=>t.owner===v.me)
   const candidates=others(v).filter(it=>it.state==='active')
   const selected=candidates.find(it=>it.id===target)??candidates[0]
   const max=id===11?Math.min(10,p.bag):p.bag
@@ -201,7 +237,7 @@ export function Gear({view:v,send,pending}:Props){
       <span>{t.name}</span>
     </button>
   })
-  const unavailable=targeted.includes(id)&&!selected || (id===3||id===11)&&!max ||
+  const unavailable=targeted.includes(id)&&!selected || id===3&&!max&&!v.trail&&!v.onTrail.length || id===11&&!max ||
     id===11&&!n || id===35&&!nodes.length || id===41&&!v.onTrail.length
   return <>
     <div className="gear-bar">
@@ -214,18 +250,18 @@ export function Gear({view:v,send,pending}:Props){
     {(!!q||open)&&<Modal title={q?(q==='rewind'?'时间沙漏':'藏品决策'):h?item(id).name:'藏品行囊'}
       onClose={()=>{if(q)void respond('skip');setOpen(false)}}>
       <div className="gear">
-        <p className="gear-status"><Time deadline={v.deadline}/> {q?a.notice:h?.info||a.notice||'提交行动前可使用道具，被动效果自动触发。'}</p>
+        <p className="gear-status">{q?a.notice:h?.info||a.notice||'提交行动前可使用道具，被动效果自动触发。'}</p>
         {q?<div className="gear-ops">
           {q==='goat'&&selectTarget}
           {(q==='revise'||q==='escape')&&<button disabled={pending} onClick={()=>respond('explore')}>继续探索</button>}
           <button disabled={pending} onClick={()=>respond('camp')}>{q==='rewind'?'使用时间沙漏':q==='goat'?'指定目标':q==='ticket'?'使用船票':'返回营地'}</button>
           <button disabled={pending} onClick={()=>respond('skip')}>{q==='revise'?'维持原选择':'放弃使用'}</button>
-        </div>:!h?<>{!!a.traps.length&&<p>本轮陷阱节点　{a.traps.join('、')}</p>}
+        </div>:!h?<>{!!mine.length&&<p>我的陷阱　{mine.map(t=>item(t.id).name+' · 第 '+t.node+' 张').join('、')}</p>}
           {!gear.length?<p>行囊为空，本轮结束后可以在商店购买藏品。</p>:<div className="gear-grid">{icons}</div>}
         </>:<>
           <div className="gear-detail" data-inactive={!!h.inactive}>
             <img src={art(id)} alt=""/>
-            <div><strong>{h.inactive||item(id).kind} {h.uses>0?' · 剩余 '+h.uses+' 次':''} {h.hazard&&CARDS[h.hazard].label}</strong>
+            <div><strong>{h.inactive||item(id).kind} {h.uses>0?' · 剩余 '+h.uses+' 次':''} {h.protection?.map(k=>CARDS[k].label).join('、')}</strong>
               <p>{item(id).effect}</p>{item(id).note&&<p className="gear-note">{item(id).note}</p>}</div>
           </div>
           {usableNow&&<div className="gear-ops">{targeted.includes(id)&&selectTarget}

@@ -6,6 +6,7 @@ import { DEFAULT_ROUNDS, roundsForMode, type CardId, type Profile } from '../sha
 import { Avatar, Button, Card, Ornament, RoundSelect } from './ui'
 import { ConfirmLeave, Details, Gallery, Invite, JoinModal, ProfileModal, Rules } from './modals'
 import { effect, getProfile, needsName, saveProfile, useGame } from './session'
+import { DeadlineProvider } from './feedback'
 import { Gear, ShopToggle } from './shop'
 import { Lobby, Table } from './play'
 import './base.css'
@@ -34,7 +35,8 @@ function App() {
   const [selectedRounds, setPracticeRounds] = useState(DEFAULT_ROUNDS)
   const practiceRounds = roundsForMode(selectedRounds, practiceShop)
   const [popup, show] = useState<Popup>(inviteCode ? 'join' : null)
-  const [detail, inspect] = useState<CardId | null>(null)
+  const [detail, setDetail] = useState<{ id: CardId; node?: number } | null>(null)
+  const inspect = (id: CardId | null, node?: number) => setDetail(id ? { id, node } : null)
   const [muted, mute] = useState(() => localStorage.getItem('inca-muted') === '1')
   const [full, setFull] = useState(!!document.fullscreenElement)
   const [message, setMessage] = useState('')
@@ -66,6 +68,7 @@ function App() {
   }, [view?.phase])
 
   useEffect(() => {
+    setDetail(null)
     window.scrollTo(0, 0)
   }, [view?.phase])
 
@@ -76,7 +79,7 @@ function App() {
     } catch { notice('当前浏览器不支持全屏显示') }
   }
 
-  return <div className={`app ${view ? 'in-room' : 'at-home'}`} onClickCapture={e => {
+  return <DeadlineProvider view={view}><div className={`app ${view ? 'in-room' : 'at-home'}`} onClickCapture={e => {
     if ((e.target as Element).closest('button') && !muted) effect()
   }}>
     <Scene />
@@ -142,10 +145,10 @@ function App() {
     {popup === 'exit' && view && <ConfirmLeave close={close} playing={view.phase === 'playing' || view.phase === 'roundEnd'}
       leave={async () => { if (await send({ type: 'leave' })) close() }} />}
     {popup === 'invite' && view && <Invite code={view.code} {...{ url, close }} />}
-    {detail && <Details id={detail} inspect={inspect} close={() => inspect(null)} />}
-    {message && createPortal(<div className="toast" role="status">{message}</div>,
+    {detail && <Details {...detail} view={view} inspect={inspect} close={() => inspect(null)} />}
+    {message && createPortal(<div key={message} className="toast" role="status">{message}</div>,
       Array.from(document.querySelectorAll('dialog[open]')).at(-1) ?? document.body)}
-  </div>
+  </div></DeadlineProvider>
 }
 
 createRoot(document.getElementById('root')!).render(<App />)

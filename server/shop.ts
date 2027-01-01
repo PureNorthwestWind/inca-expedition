@@ -11,6 +11,7 @@ type Account = {
   held: Held[]; stock: Offer[]; refreshes: number; ready: boolean; points: number
   deposits: { amount: number; stage: number }[]; loanRounds: number; startBalance: number; notice: string; target?: string; bounty?: string; heir?: string
   bonus: boolean; nextBag: number; streak: number; record?: number; depositRequest: number
+  beetles: number; prophecy: number; scavenged: number
   blood: boolean; sent: boolean; firstGroup: boolean; decision?: Choice; prompt?: Prompt
   retired: Held[]; freeRefresh: boolean; maps: RelicId[]; intel: Map<number,string>
   plans: Map<number, string>; traps: { id: number; node: number }[]
@@ -100,11 +101,11 @@ function drawStock(g: Game, a: Account, reason: 'enter' | 'refresh' | 'expand') 
 }
 function price(a: Account,s: Offer) {
   const base=item(s.id).price
-  return Math.ceil(Math.max(5,base-(s.reduction||0))*(s.half?1:2)*(get(a,52)?4:5)/10)
+  return Math.ceil(Math.max(0,base-(s.reduction||0))*(s.half?1:2)*(get(a,52)?85:100)/200)
 }
 const fee=(a: Account)=>a.freeRefresh && get(a,53) ? 0 : [5,10,15,0][a.refreshes]
 const fits=(a: Account,id: number)=>!get(a,id) && count(a.held,item(id).kind)<capacity[item(id).kind]
-function buy(g: Game,p: Player,s: Offer,hazard?: HazardId) {
+function buy(g: Game,p: Player,s: Offer,protection?: Held['protection']) {
   const a=acc(g,p), cost=price(a,s)
   check(wallet(g,p)>=cost,'营地钻石不足')
   let id=s.id
@@ -113,18 +114,22 @@ function buy(g: Game,p: Player,s: Offer,hazard?: HazardId) {
     const candidates=items.filter(t=>t.id!==55 && fits(a,t.id) && eligible(g,a,t.id))
     check(candidates.length,'行囊已满')
     id=pick(candidates).id
-    if(id===17) hazard=pick(HAZARDS)
+  }
+  if(id===17 && (s.id===55 || p.bot)){
+    const first=pick(HAZARDS)
+    protection=[first,pick(HAZARDS.filter(k=>k!==first))]
   }
   check(fits(a,id),'该类别已满或已持有此藏品')
-  if(id===17) check(hazard && HAZARDS.includes(hazard),'请选择要防护的灾难')
+  if(id===17) check(Array.isArray(protection) && protection.length===2 &&
+    protection.every(k=>HAZARDS.includes(k)) && protection[0]!==protection[1],'请选择两种不同的灾难')
   p.score-=cost
   s.sold=true
   s.frozen=false
   a.retired=a.retired.filter(h=>h.id!==id)
-  a.held.push({id,paid:cost,uses:charges(id),since:g.board.stage,hazard:id===17?hazard:undefined})
+  a.held.push({id,paid:cost,uses:charges(id),since:g.board.stage,protection:id===17?protection:undefined})
   if(id===56){a.bonus=true;drawStock(g,a,'expand')}
   if(id===57){p.score+=40;a.loanRounds=2}
-  notice(a,'获得「'+item(id).name+'」'+(id===17?' · '+CARDS[hazard!].name:''))
+  notice(a,'获得「'+item(id).name+'」'+(id===17?' · '+protection!.map(k=>CARDS[k].label).join('、'):''))
 }
 function displayGear(g: Game,a: Account,h: Held): Held {
   const stage=g.board.stage,id=h.id
@@ -135,7 +140,13 @@ function displayGear(g: Game,a: Account,h: Held): Held {
   if(id===74&&!a.target)inactive='未绑定'
   if(a.traps.some(t=>t.id===id&&t.node===g.board.path.length))inactive='本节点已放置'
   if(id===1 && a.decision==='camp')inactive='已失效'
-  if(a.intel.has(id))inactive='已查阅'
+  if(id===22&&a.intel.has(id))inactive='已查阅'
+  if(id===23&&a.intel.has(id)&&!a.beetles || id===28&&a.intel.has(id)&&!a.prophecy)inactive='本轮无加成'
+  if(id===29&&a.scavenged>=10)inactive='本轮已达上限'
+  if(id===24||id===28){
+    const drawn=treasureCount(g)
+    if(drawn>=(id===24?5:10))inactive='本轮已结束'
+  }
   return {...h, inactive, info:a.intel.get(id)}
 }
 export function marketView(g: Game,p: Player): Market|undefined {
@@ -145,7 +156,8 @@ export function marketView(g: Game,p: Player): Market|undefined {
     maps:a.maps.filter(id=>!g.dlc!.guaranteed.includes(id)),refreshes:a.refreshes,fee:fee(a),
     ready:a.ready,balance:wallet(g,p),deposit:totalDeposit(a),loanRounds:a.loanRounds,notice:a.notice,
     readyCount:humans.filter(t=>acc(g,t).ready).length,waiting:humans.length,target:a.target,
-    bounty:a.bounty,prompt:a.prompt,locked:!!g.dlc.step,traps:a.traps.map(t=>t.node)}
+    bounty:a.bounty,prompt:a.prompt,locked:!!g.dlc.step,
+    traps:people(g).flatMap(owner=>acc(g,owner).traps.map(({node,id})=>({owner:owner.id,node,id})))}
 }
 export function startShop(g: Game,solo: boolean) {
   const b=g.board
@@ -174,13 +186,13 @@ export function startShop(g: Game,solo: boolean) {
     a.notice='本轮获得 '+p.gain+' 分 · 冻结商品可保留至下一轮'
     for(const s of a.stock){
       s.half=false
-      if(get(a,60)&&s.frozen)s.reduction=(s.reduction||0)+5
+      if(get(a,60)&&s.frozen)s.reduction=(s.reduction||0)+10
     }
     drawStock(g,a,'enter')
     if(p.bot)chooseMap(g,p)
     if(p.bot && b.stage<b.totalRounds){
       const choices=a.stock.filter(s=>item(s.id).kind==='永久' && fits(a,s.id) && price(a,s)<=wallet(g,p)*0.65)
-      if(choices.length)buy(g,p,pick(choices),pick(HAZARDS))
+      if(choices.length)buy(g,p,pick(choices))
     }
   }
 }
@@ -242,10 +254,11 @@ export function stageItems(g:Game){
   const all=people(g)
   for(const p of all){
     const a:Account=g.dlc.accounts.get(p.id)??{held:[],stock:[],refreshes:0,ready:false,points:0,deposits:[],loanRounds:0,startBalance:0,
-      retired:[],maps:[],freeRefresh:false,intel:new Map(),notice:'',
+      retired:[],maps:[],freeRefresh:false,intel:new Map(),notice:'',beetles:0,prophecy:0,scavenged:0,
       bonus:false,nextBag:0,streak:0,depositRequest:0,blood:false,sent:false,firstGroup:false,plans:new Map(),traps:[]}
     g.dlc.accounts.set(p.id,a)
     a.intel.clear()
+    a.scavenged=0
     a.plans.clear()
     a.ready=a.sent=a.firstGroup=false
     a.traps=[]
@@ -260,18 +273,17 @@ export function stageItems(g:Game){
   }
   for(const p of all){
     const a=acc(g,p)
-    a.blood=!!get(a,12)&&wallet(g,p)>=5
+    a.blood=!!get(a,12)&&wallet(g,p)>=3
     if(get(a,58))p.bag+=Math.min(10,Math.floor(wallet(g,p)/10))
     if(a.blood)pay(g,p,-3)
     a.startBalance=wallet(g,p)
-    const first=g.deck.slice(0,10)
-    if(get(a,22))a.intel.set(22,'前十张有 '+first.filter(isHazard).length+' 张灾难')
-    if(get(a,23))a.intel.set(23,'前十张'+(first.some(isRelic)?'有':'没有')+'神器')
-    if(get(a,24))a.intel.set(24,'前五张宝藏总值 '+first.slice(0,5).reduce((sum,k)=>{
-      const c=CARDS[k]
-      return sum+(c.kind==='treasure'?c.value:0)
-    },0))
-    if(get(a,28))a.intel.set(28,'前十张灾难类别 · '+([...new Set(first.filter(isHazard))].sort().map(id=>CARDS[id].label).join('、')||'无'))
+    const first=g.deck.slice(0,15)
+    if(get(a,22))a.intel.set(22,'前15张有 '+first.filter(isHazard).length+' 张灾难')
+    a.beetles=get(a,23)?first.filter(isRelic).length:0
+    if(get(a,23))a.intel.set(23,'前15张'+(a.beetles?'有神器，本回合带回神器得分 +'+a.beetles*20+'%':'没有神器'))
+    const kinds=[...new Set(first.filter(isHazard))].sort()
+    a.prophecy=get(a,28)?2*kinds.length:0
+    if(get(a,28))a.intel.set(28,'前15张灾难类别 · '+(kinds.map(id=>CARDS[id].label).join('、')||'无')+'，前10张宝藏每张 +'+a.prophecy+' 钻')
     a.notice=[...a.intel.values()].join(' · ')
     if(a.bounty)a.notice+=' 悬赏：'+all.find(t=>t.id===a.bounty)?.name
     checkBag(g,p)
@@ -297,10 +309,22 @@ function use(g:Game,p:Player,t:Trade) {
   if(targeted.includes(id))check(target,'请选择仍在探索的队友')
   let text='已使用「'+item(id).name+'」'
   const n=t.amount??-1
-  if(id===3||id===11){
-    const amount=id===3?p.bag:n
-    check(Number.isInteger(amount)&&amount>0&&amount<=p.bag&&(id===3||amount<=10),'请选择转移数量')
-    text='已送回 '+transfer(g,p,amount)+' 钻'
+  if(id===3){
+    check(p.bag||b.trail||b.onTrail.length,'没有可带回的钻石或神器')
+    const before=wallet(g,p), relicCount=b.onTrail.length
+    const trail=b.trail
+    b.trail=0
+    b.trailByCard.fill(0)
+    bankReturn(g,p,trail,true,true)
+    relics(g,p,b.onTrail.splice(0))
+    // Exclude just this payout from the loan. Later income still counts.
+    const banked=wallet(g,p)-before
+    if(a.loanRounds)a.startBalance+=banked
+    text='已送回 '+banked+' 钻和 '+relicCount+' 件神器，可继续探索'
+    log(g,p,id,text)
+  }else if(id===11){
+    check(Number.isInteger(n)&&n>0&&n<=p.bag&&n<=10,'请选择转移数量')
+    text='已送回 '+transfer(g,p,n)+' 钻'
   }else if(id===4||id===43){
     check(!a.traps.some(v=>v.node===b.path.length&&v.id===id),'此处已有该陷阱')
     a.traps.push({node:b.path.length,id})
@@ -360,7 +384,7 @@ export function trade(g:Game,p:Player,t:Trade){
     case 'freeze':case 'buy':{
       const s=a.stock.find(v=>v.id===id&&!v.sold)
       check(s,'商品已下架')
-      if(t.op==='buy')return buy(g,p,s,t.hazard)
+      if(t.op==='buy')return buy(g,p,s,t.protection)
       s.frozen=!s.frozen
       notice(a,s.frozen?'已冻结「'+item(id).name+'」':'已解冻')
       return
@@ -389,19 +413,37 @@ export function trade(g:Game,p:Player,t:Trade){
 }
 
 // Round effects are evaluated on the server. Only the owner receives scouting and choice information.
-export function onDraw(g:Game,ps:Player[],share=0){
+const treasureCount=(g:Game)=>g.board.path.filter(k=>CARDS[k].kind==='treasure').length
+export function weightedShares(g:Game,ps:Player[],value:number){
+  if(treasureCount(g)>5)return
+  const weights=ps.map(p=>get(acc(g,p),24)?2:1)
+  const total=weights.reduce<number>((n,w)=>n+w,0)
+  if(total===ps.length)return
+  return Object.fromEntries(ps.map((p,i)=>[p.id,Math.floor(value*weights[i]/total)]))
+}
+export function onDraw(g:Game,ps:Player[]){
   const b=g.board, index=b.path.length-1,card=CARDS[b.path[index]],n=hazards(g)
+  const early=card.kind==='treasure'&&treasureCount(g)<=10
+  let dropped=0
   for(const p of ps){
     const a=acc(g,p)
     if(card.kind==='treasure'){
-      const percent=100+(a.blood&&ps.length>1?50:0)+(get(a,61)?100:0)+(get(a,62)?20:0)+(get(a,67)&&ps.length>1?40:0)
+      const share=b.weightedShares?.[p.id]??Math.floor(card.value/ps.length)
+      const percent=100+(a.blood&&ps.length>1?50:0)+(get(a,61)?100:0)+(get(a,62)?20:0)+(get(a,67)&&ps.length>1?30:0)
       let received=Math.floor(share*percent/100)
       if(get(a,66))received*=randomInt(3)
       p.bag+=received-share
+      if(early)p.bag+=a.prophecy
+      // One base gem is dropped and immediately replaced. Only natural
+      // remainders are available to gloves during this distribution.
+      if(received&&get(a,30))dropped++
       if(share&&get(a,5))p.bag+=n
-      if(get(a,6)&&ps.length===1)p.bag+=3
+      if(get(a,6)&&ps.length===1)p.bag+=2
       if(get(a,8)&&index>=7)p.bag+=2
-      if(get(a,29)&&b.trailByCard[index])p.bag+=removeTrail(g,index,1)
+      if(get(a,29)&&a.scavenged<10&&b.trailByCard[index]){
+        p.bag+=removeTrail(g,index,1)
+        a.scavenged++
+      }
       if(get(a,33)&&card.value<ps.length)p.bag+=ps.length
       if(get(a,72)){
         const prev=b.path.slice(0,-1).reverse().find(id=>CARDS[id].kind==='treasure')
@@ -409,17 +451,16 @@ export function onDraw(g:Game,ps:Player[],share=0){
         if(prior?.kind==='treasure'&&prior.value===card.value)p.bag+=card.value
       }
     }else if(card.kind==='hazard'){
-      if(n===3&&get(a,13))p.bag+=15
+      if(n===3&&get(a,13))p.bag+=10
       if(get(a,65))p.bag+=10
     }else{
       if(get(a,38))p.bag+=10
       if(get(a,65))p.bag=Math.max(0,p.bag-15)
     }
-    if(get(a,63))p.bag++
+    if(get(a,63)&&index<20)p.bag++
   }
-  if(share)for(const p of ps)if(get(acc(g,p),30)){
-    b.trailByCard[index]++;b.trail++;p.bag++
-  }
+  b.trailByCard[index]+=dropped
+  b.trail+=dropped
   for(const p of ps)checkBag(g,p)
 }
 function checkBag(g:Game,p:Player){
@@ -459,10 +500,39 @@ function steal(g:Game,owner:Player,victim:Player,id:number,amount:number){
 function relics(g:Game,p:Player,ids:RelicId[]){
   const a=acc(g,p)
   p.relics.push(...ids)
-  const score=ids.reduce((n,id)=>n+CARDS[id].value,0)
+  const score=ids.reduce((n,id)=>n+Math.floor(CARDS[id].value*(5+a.beetles)/5),0)
   a.points+=score
   pay(g,p,score+(get(a,36)?20*ids.length:0))
   if(ids.length)g.board.history.push(p.name+' 带回 '+ids.map(id=>CARDS[id].name).join('、'))
+}
+function coinValue(a:Account,value:number,positiveOnly:boolean){
+  if(!get(a,14))return value
+  if(randomInt(2))return Math.floor(value*3/2)
+  return positiveOnly?value:Math.floor(value/2)
+}
+function adjustedReturn(a:Account,stage:number,value:number,positiveOnly:boolean){
+  const tree=get(a,2)
+  if(tree)value=Math.floor(value*(100+15*Math.min(3,stage-tree.since))/100)
+  if(!positiveOnly&&get(a,68))value=Math.floor(value*7/10)
+  return value
+}
+// Emergency evacuation banks a solo return without changing the player's
+// actual decision or triggering penalties for leaving the expedition.
+function bankReturn(g:Game,p:Player,trail:number,alone:boolean,emergency=false){
+  const a=acc(g,p),b=g.board
+  if(!emergency&&get(a,63)&&b.path.length<=15)p.bag=0
+  const put=get(a,75)?Math.min(p.bag,a.depositRequest):0
+  if(put)a.deposits.push({amount:put,stage:b.stage})
+  a.depositRequest=0
+  let value=coinValue(a,p.bag-put,emergency)
+  if(get(a,64))value=alone?value+10:Math.floor(value*.75)
+  value+=trail*(alone&&get(a,32)?2:1)
+  if(get(a,9)&&hazards(g)>=3){value+=30;spend(a,9,b.stage)}
+  if(get(a,19))value+=a.streak*25
+  pay(g,p,adjustedReturn(a,b.stage,value,emergency))
+  p.bag=0
+  a.streak=0
+  a.record=undefined
 }
 function returnParty(g:Game,team:Player[],leavers:Player[]){
   const b=g.board,all=people(g),alone=leavers.length===1
@@ -497,7 +567,7 @@ function returnParty(g:Game,team:Player[],leavers:Player[]){
       if(id===4){
         const half=Math.floor(b.trailByCard[node-1]/2)
         if(!blocked(g,owner,p,id)&&half)pay(g,owner,removeTrail(g,node-1,half))
-      }else steal(g,owner,p,id,3)
+      }else steal(g,owner,p,id,2)
     }
   }
   for(const p of team){
@@ -522,25 +592,12 @@ function returnParty(g:Game,team:Player[],leavers:Player[]){
   }
   for(const p of leavers){
     const a=acc(g,p)
-    if(get(a,63)&&b.path.length<=15)p.bag=0
-    const put=get(a,75)?Math.min(p.bag,a.depositRequest):0
-    if(put)a.deposits.push({amount:put,stage:b.stage})
-    p.bag-=put
-    let value=p.bag
-    if(get(a,14))value=Math.floor(value*(randomInt(2)?3:1)/2)
-    if(get(a,64))value=alone?value+10:Math.floor(value*.75)
-    if(collectors.includes(p))value+=extra*(alone&&get(a,32)?2:1)
-    if(get(a,9)&&hazards(g)>=3){value+=30;spend(a,9,b.stage)}
-    if(get(a,19))value+=a.streak*30
-    const tree=get(a,2)
-    if(tree)value=Math.floor(value*(10+Math.min(3,b.stage-tree.since))/10)
-    if(get(a,68))value=Math.floor(value*7/10)
-    pay(g,p,value)
+    bankReturn(g,p,collectors.includes(p)?extra:0,alone)
     if(alone)relics(g,p,b.onTrail.splice(0))
     else if(b.onTrail.length && get(a,39)){
       relics(g,p,b.onTrail.splice(0,1));spend(a,39,b.stage)
     }
-    p.bag=0;p.state='safe';a.streak=0
+    p.state='safe'
     b.history.push(p.name+' 回营 · 本轮净收益 '+p.gain+' 分')
   }
   if(leavers.length)for(const p of team.filter(t=>!left(t))){
@@ -673,7 +730,12 @@ export function danger(g:Game,id:HazardId){
   // Compute protected amounts before any transfer so seat order cannot change a loss.
   const insured=new Map(failed.map(p=>{
     const a=acc(g,p)
-    const saved=get(a,16)?p.bag:Math.floor(p.bag*(get(a,17)?.hazard===id ? .75 : get(a,15) ? .2 : 0))
+    let saved=get(a,15)?Math.floor(p.bag/5):0
+    if(get(a,16))saved=p.bag
+    else if(get(a,17)?.protection?.includes(id)){
+      const covered=Math.floor(p.bag*3/4)
+      saved=adjustedReturn(a,b.stage,coinValue(a,covered,false),false)
+    }
     return [p.id,Math.max(saved,a.record??0)]
   }))
   const losses=new Map(failed.map(p=>[p.id,Math.max(0,p.bag-insured.get(p.id)!)]))

@@ -1,0 +1,63 @@
+/* Shared by the expedition and the merchant's counter. */
+.countdown {
+  --light:#ffe9a7;
+  --glow:#ffb42f55;
+  --metal:#d9aa56;
+  position:relative;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex:none;
+  gap:.35em;
+  padding:0 .86em .18em;
+  height:3.35em;
+  font:bold 14px/1 "Microsoft YaHei",sans-serif;
+  font-variant-numeric:tabular-nums;
+  letter-spacing:0;
+  white-space:nowrap;
+  color:var(--light);
+  border:2px solid transparent;
+  background:radial-gradient(ellipse at 64% 100%,var(--glow),transparent 70%) padding-box,
+    linear-gradient(#143f35,#041b19 80%) padding-box,
+    linear-gradient(155deg,#fff4bc 5%,#b37b36 38%,#ffe79f 67%,#9e642c) border-box;
+  border-radius:.32em .92em;
+  box-shadow:inset 0 0 0 2px #041a18,inset 0 0 0 3px #fcdb843d,0 3px 8px #0007;
+}
+.countdown svg { width:1.6em; height:1.8em; color:var(--metal); flex:none; }
+.countdown strong { font:800 2.1em/1 Bahnschrift,Consolas,monospace; font-variant-numeric:tabular-nums;
+  min-width:1.24em; text-align:center; text-shadow:0 0 .45em var(--glow); color:var(--light); }
+.countdown small { font-size:.88em; color:#ffe2ac; }
+.countdown > i { position:absolute; inset:auto .92em .29em; height:3px; background:#0009; }
+.countdown > i i { display:block; height:100%; background:var(--light); box-shadow:0 0 6px var(--glow);
+  transform-origin:left; transition:transform .35s ease-out; }
+.countdown[data-urgent] { --light:#ff6457; --glow:#ff412b66; --metal:#ff9b6e;
+  background:linear-gradient(#421d17,#240909) padding-box,linear-gradient(145deg,#ffe49b,#fa5944 40%,#ffc279) border-box;
+  box-shadow:0 0 13px #ff50323a,inset 0 0 0 2px #340a08,inset 0 0 12px #e5452444; }
+.countdown[data-urgent] strong { animation:urgent-tick .34s ease-out; }
+@keyframes urgent-tick { from {transform:scale(1.15);text-shadow:0 0 .55em #ff3d18} }
+.modal-inner > .countdown, .results > .countdown { align-self:center; margin:0 auto 12px; font-size:12px; }
+dialog[open] { animation:panel-in .25s cubic-bezier(.16,.8,.28,1.14) both; }
+dialog[open]::backdrop { animation:shade-in .19s ease-out both; }
+@keyframes panel-in { from {opacity:0; transform:translateY(15px) scale(.94)} }
+@keyframes shade-in { from {opacity:0} }
+.exit-layer {
+  display:block; position:fixed; inset:0; z-index:9999; margin:0; padding:0;
+  background:#010e0cc2; backdrop-filter:blur(4px); border:0;
+  width:100%; height:100%; max-width:none; max-height:none; overflow:hidden;
+  animation:shade-in .16s ease-in reverse both;
+}
+.exit-layer, .exit-layer *, .exit-layer::backdrop { pointer-events:none!important; }
+.exit-layer dialog.dialog-echo { display:block; position:absolute; inset:auto; margin:0;
+  animation:panel-out .16s ease-in both; }
+@keyframes panel-out { to {transform:translateY(9px) scale(.96)} }
+@media (max-width:900px) {
+  .countdown {font-size:12px}
+}
+@media (max-width:700px) {
+  .countdown {font-size:11px; padding-inline:.66em; gap:.26em}
+  .countdown > span {display:none}
+}
+@media (prefers-reduced-motion:reduce) {
+  dialog[open], dialog[open]::backdrop, .countdown[data-urgent] strong {animation:none}
+  .countdown > i i {transition:none}
+}

@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import {
-  ArrowRight, Backpack, Bot, Check, CirclePlus, Clock3, Copy, Crown, Footprints,
+  ArrowRight, Backpack, Bot, Check, CirclePlus, Copy, Crown, Footprints,
   Gem, History, House, LogIn, MapPinned, Plus, RotateCcw, Share2, Skull, Sparkles, Sun, Tent, Users, X,
 } from 'lucide-react'
 import {
-  CARDS, HAZARDS, KINDS, MAX_PLAYERS, STAGES, TREASURE_DECK, TURN_SECONDS, copiesInPlay, isHazard,
+  CARDS, HAZARDS, KINDS, MAX_PLAYERS, STAGES, TREASURE_DECK, copiesInPlay, isHazard,
   repeatRisk, treasureText, undrawnRelics, type Choice, type Player, type View,
 } from '../shared/game'
 import { copy, type Send } from './session'
@@ -12,6 +12,7 @@ import { type ShowCard } from './modals'
 import { Avatar, Button, Card, Modal, Ornament, RoundSelect } from './ui'
 import { MarketScreen, MarketVeil, ShopToggle } from './shop'
 import { Route } from './route'
+import { Countdown } from './feedback'
 import { GemFlights } from './gems'
 import { Awards, type Placement } from './awards'
 import { isTransfer, tableView, useLossProgress, usePlayback, type Playback } from './playback'
@@ -75,22 +76,15 @@ export function Lobby({ view, send, pending, invite, notice }: RoomProps & {
   </>
 }
 
-function Clock({ deadline }: { deadline: number }) {
-  const [now, tick] = useState(Date.now)
-  useEffect(() => {
-    if (!deadline) return
-    const handle = window.setInterval(() => tick(Date.now()), 250)
-    return () => window.clearInterval(handle)
-  }, [deadline])
-  const left = Math.min(TURN_SECONDS, Math.max(0, Math.ceil((deadline - now) / 1000)))
-  return <span className={left <= 6 ? 'clock urgent' : 'clock'}><Clock3 size={16} /> {left} 秒</span>
-}
-
 const choiceNames = { explore: '继续探索', camp: '返回营地' }
 
 function drawMessage(view: View) {
   const current = view.path.at(-1)!
   const card = CARDS[current]
+  if (view.weightedShares) {
+    const share = view.weightedShares[view.me]
+    return share === undefined ? '按权重分配宝石' : '按权重分配，你分得 '+share+' 颗（藏品加成前）'
+  }
   if (card.kind === 'treasure') return treasureText(card.value, view.drawCount)
   if (card.kind === 'relic') return `价值 ${card.value} 分，留在沿途等人单独回营`
   return isHazard(current) && copiesInPlay(view, current) > 1
@@ -112,7 +106,7 @@ function Decisions({ view, me, send, pending, frame }: PlayProps & { frame: Play
     returning ? `${frame.leaving.length} 人带着收获返回营地` :
     beat === 'deal' ? `正在翻开第 ${frame.view.path.length} 张牌` :
     disaster ? `第 ${view.path.indexOf(disaster) + 1}、${view.path.length} 张都是${CARDS[disaster].label}，远征终止` :
-    (view.market?.held.some(h=>h.id===63)&&view.path.length<=15?'金靴 · 现在撤退会丢弃全部背包钻石':'') ||
+    (view.market?.held.some(h=>h.id===63)&&view.path.length<=15?'沉重金靴 · 现在撤退会丢弃全部背包钻石':'') ||
     view.market?.notice || drawMessage(view)
   return <section className="decision">
     <div className="current-caption" aria-live="polite">
@@ -273,10 +267,10 @@ function Expedition(props: PlayProps & { frame: Playback }) {
     </div>
     <div className="panel tabletop">
       <Route view={view} frame={frame} inspect={inspect}>
+        <Countdown />
         <div className="decision-label">
           <span><Backpack size={17} /> 背包 <b className={me.state === 'lost' ? 'my-bag hit' : 'my-bag'}>{bag(me)}</b></span>
           <span><Tent size={17} /> 已得 <b>{me.score}</b></span>
-          {!view.solo && <Clock deadline={frame.view.deadline} />}
         </div>
       </Route>
       <Decisions {...props} />
@@ -352,6 +346,7 @@ function Standings({ view, send, me, pending, home, inspect }: PlayProps & { hom
   if(shopping&&!recap)return <MarketScreen {...{view,send,pending}} enter={enter} recap={()=>{setEnter(false);setRecap(true)}}/>
   const summary = <RoundSummary {...{ view, me, inspect, ranking }} />
   return <section className={finished ? 'panel results finale' : 'panel results'}>
+    {shopping && <Countdown />}
     {finished ? <Awards ranking={ranking} me={me.id} rounds={view.totalRounds} /> : <>
       <Sparkles className="result-icon" />
       <Ornament><h2>第 {view.stage} 次远征结束</h2></Ornament>

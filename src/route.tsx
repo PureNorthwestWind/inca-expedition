@@ -1,6 +1,7 @@
 import { memo, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { Check, ChevronLeft, ChevronRight, ChevronsRight, Footprints, MoveHorizontal, Tent } from 'lucide-react'
 import { CARDS, isRelic, type Player, type View } from '../shared/game'
+import { item } from '../shared/shop'
 import { durations, type Playback } from './playback'
 import { Avatar, Card } from './ui'
 import { effect } from './session'
@@ -229,15 +230,27 @@ export function Route({ view, frame, inspect, children }: RouteProps) {
                 const card = CARDS[id]
                 const gems = view.trailByCard[i] ?? 0
                 const payout = beat === 'collect' && gems > frame.pickup!.remaining[i]
+                const traps = view.market?.traps.filter(t=>t.node===i+1).map(t=>({
+                  ...t, name:view.players.find(p=>p.id===t.owner)!.name
+                })) ?? []
                 const title = `第 ${i + 1} 张 ${card.name}${card.kind === 'hazard' ? '' : ` · ${card.value}`}` +
-                  (gems ? `，剩余 ${gems} 颗沿途宝石` : '')
+                  (gems ? `，剩余 ${gems} 颗沿途宝石` : '') +
+                  traps.map(t=>'，'+t.name+'设置了'+item(t.id).name).join('')
                 const taken = isRelic(id) && view.players.some(p => p.relics.includes(id))
                 return <button key={i} className={`route-step${current ? ' latest' : ''}${id === danger ? ' matched' : ''}`}
                   aria-label={title} aria-current={current ? 'step' : undefined} disabled={!!beat}
-                  title={title} onClick={() => inspect(id)}>
+                  title={title} onClick={() => inspect(id,i+1)}>
                   <Face id={id} className={current ? 'drawn' : ''} />
                   {gems > 0 && <span className={payout ? 'gem-cache paying' : 'gem-cache'} data-count={gems}>
                     <img src="/art/gem.svg" draggable={false} alt="" /><span>余</span><b>{gems}</b>
+                  </span>}
+                  {!!traps.length && <span className="trap-mark" key={traps.length}>
+                    {traps.slice(0,traps.length===2?2:1).map(t=>
+                      <span className="trap-owner" key={t.owner+'-'+t.id}>
+                        <img src={'/shop/'+String(t.id).padStart(2,'0')+'.svg'} draggable={false} alt={item(t.id).name}/>
+                        <span>{t.name}</span>
+                      </span>)}
+                    {traps.length>2&&<b>+{traps.length-1}</b>}
                   </span>}
                   {taken && <span className="retrieved"><Check size={13} />已带回</span>}
                   {position === i && !!party.length && <span className="party" data-size={party.length}>

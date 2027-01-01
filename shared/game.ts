@@ -113,18 +113,19 @@ export type Player = Profile & {
   state: 'active' | 'safe' | 'lost'
   picked: boolean
 }
-export type Held = { id: number; uses: number; since: number; hazard?: HazardId; used?: number; paid?: number; inactive?: string; info?: string }
+export type Held = { id: number; uses: number; since: number; protection?: [HazardId, HazardId]; used?: number; paid?: number; inactive?: string; info?: string }
 export type Offer = { id: number; frozen?: boolean; sold?: boolean; reduction?: number; half?: boolean; price: number }
 export type Prompt = 'rewind' | 'revise' | 'ticket' | 'escape' | 'goat'
+export type PlacedTrap = { owner: string; node: number; id: number }
 export type Market = {
   stock: Offer[]; held: Held[]; retired: Held[]; maps: RelicId[]; refreshes: number; fee: number; ready: boolean
   balance: number; deposit: number; loanRounds: number; notice: string; readyCount: number; waiting: number
-  target?: string; prompt?: Prompt; locked: boolean; traps: number[]; bounty?: string
+  target?: string; prompt?: Prompt; locked: boolean; traps: PlacedTrap[]; bounty?: string
 }
 export type Trade = {
   type: 'trade'; stage: number; turn: number
   op: 'buy' | 'freeze' | 'refresh' | 'ready' | 'drop' | 'sell' | 'use' | 'map' | 'bind' | 'respond'
-  id?: number; relic?: RelicId; hazard?: HazardId; target?: string; amount?: number; answer?: Choice | 'skip'
+  id?: number; relic?: RelicId; protection?: [HazardId, HazardId]; target?: string; amount?: number; answer?: Choice | 'skip'
 }
 export type Board = {
   shop?: boolean
@@ -141,6 +142,7 @@ export type Board = {
   trailByCard: number[]
   path: CardId[]
   drawCount: number
+  weightedShares?: Record<string, number>
   turn: number
   deadline: number
   history: string[]

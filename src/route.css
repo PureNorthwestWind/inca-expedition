@@ -81,9 +81,6 @@
 .decision-label b { font-variant-numeric: tabular-nums; }
 .decision-label > span:first-child svg, .decision-label .my-bag { color: var(--green); }
 .decision-label > span:nth-child(2) svg { color: var(--gold); }
-.decision-label .clock { min-width: 66px; font-variant-numeric: tabular-nums; }
-.board:not([data-beat=ready]) .clock { visibility: hidden; }
-.decision-label > span.urgent { color: #ff9b76; }
 .route-body {
   position: relative;
   --pack: calc(var(--face) * .77);
@@ -505,7 +502,6 @@
   .decision-label { gap: 9px; font-size: 12px; }
   .decision-label > span { gap: 4px; }
   .decision-label svg { width: 14px; }
-  .decision-label .clock { min-width: 48px; }
   .decision-label b { font-size: 17px; }
   .current-caption b, .choices .corner { display: none; }
   .current-caption, .waiting { font-size: 13px; }
@@ -548,3 +544,47 @@
   .team:is([data-members="7"],[data-members="8"]) { gap: 2px; }
   .team:is([data-members="7"],[data-members="8"]) .team-row { padding-block: 3px; }
 }
+
+.board:not([data-beat=ready]) .route-head .countdown { visibility:hidden; }
+.route-head:has(.countdown) { min-height: max(56px,6.65dvh); }
+.trap-mark {
+  position:absolute; top:23%; left:50%; transform:translateX(-50%);
+  display:flex; align-items:center; justify-content:center; gap:3px;
+  width:max-content; max-width:98%; padding:2px 7px 2px 3px;
+  color:#fff0ce; border:1px solid #ffbd6d; border-radius:5px 10px;
+  background:linear-gradient(145deg,#7e321b,#3c140d 80%);
+  box-shadow:0 2px 5px #180400aa,inset 0 0 4px #fc692f66;
+  font:bold clamp(11px,calc(var(--face)*.083),14px)/1.15 "Microsoft YaHei",sans-serif;
+  pointer-events:none; animation:mark-in .3s ease-out;
+}
+.trap-mark img { width:clamp(17px,calc(var(--face)*.16),27px); height:auto; flex:none; }
+.trap-owner { display:flex; align-items:center; gap:2px; min-width:0; }
+.trap-owner + .trap-owner {border-left:1px solid #ffd7906b;padding-left:2px}
+.trap-owner span { text-overflow:ellipsis; white-space:nowrap; overflow:hidden; }
+.trap-mark:has(.trap-owner + .trap-owner) { padding-inline:2px; gap:2px; }
+.trap-mark:has(.trap-owner + .trap-owner) img { width:clamp(13px,calc(var(--face)*.135),24px); }
+.trap-mark b { color:#ffcb72; }
+.trap-list { margin:0 0 14px; text-align:left; padding:12px; border:1px solid #ffbc6e66; border-radius:10px; background:#190e0680; }
+.trap-list h3 { color:#ffd385; font-size:14px; margin:0 0 7px; }
+.trap-list > div { display:flex; gap:9px; align-items:flex-start; margin-top:8px; font-size:14px; overflow-wrap:anywhere; }
+.trap-list img { width:42px; }
+.trap-list p { font-size:13px; color:#d5d6bf; margin:4px 0 0; }
+@keyframes mark-in { from { opacity:0; transform:translate(-50%,-7px) scale(1.25); } }
+@media(max-width:1060px) and (min-width:621px) {
+  .route-head:has(.countdown) .route-nav span { display:none; }
+  .route-head:has(.countdown) {gap:6px}
+}
+@media(max-width:800px) and (min-width:621px) {
+  .route-head:has(.countdown) .route-title strong {display:none}
+  .route-head:has(.countdown) .route-total {border:0;padding:0}
+}
+@media(max-width:620px) {
+  .route-head:has(.countdown) { min-height:48px; padding:0; flex-wrap:nowrap; }
+  .route-head:has(.countdown) .route-title strong {display:none}
+  .route-head:has(.countdown) .route-total {border:none;padding:0}
+}
+@media(max-width:410px) {
+  .route-head:has(.countdown) .decision-label > span svg {display:none}
+  .route-head:has(.countdown) .decision-label {gap:6px}
+}
+@media(prefers-reduced-motion:reduce) { .trap-mark { animation:none; } }

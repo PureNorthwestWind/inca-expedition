@@ -37,7 +37,7 @@ function destinations(board: Element, frame: Playback, kind: Transfer): Destinat
     const bag = point(row.querySelector('.bag-slot svg')!)
     const target = kind === 'bank' ? point(row.querySelector('.bank-slot svg')!) : bag
     const amount = kind === 'bank' ? players.find(p => p.id === id)!.gain :
-      kind === 'collect' ? frame.pickup!.each : frame.share
+      kind === 'collect' ? frame.pickup!.each : frame.view.weightedShares?.[id] ?? frame.share
     return { ...target, id, amount, bag }
   }).filter(target => target.amount > 0)
 }

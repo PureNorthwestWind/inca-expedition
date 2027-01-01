@@ -44,7 +44,7 @@ function transition(view: View, previous?: View): Playback {
   }
   if (before && frame.leaving.length) frame.pickup = collectTrail(before.trailByCard, frame.leaving.length)
   const card = CARDS[view.path.at(-1)!]
-  if (moved && card.kind === 'treasure') frame.share = Math.floor(card.value / view.drawCount)
+  if (moved && card.kind === 'treasure') frame.share = view.weightedShares ? Math.max(...Object.values(view.weightedShares)) : Math.floor(card.value / view.drawCount)
   const banking = view.players.some(p => frame.leaving.includes(p.id) && p.gain > 0)
   frame.beats = turnSteps(frame.leaving.length, frame.pickup?.each ?? 0, banking, moved ? frame.share : null)
   if (view.disaster) frame.beats.push('danger', 'loss')
@@ -107,7 +107,7 @@ export function tableView({ view, before, leaving, beats: [beat], share, pickup,
   if (beat === 'advance' || beat === 'share') {
     if (!share || landed) return view
     return { ...view, players: view.players.map(p =>
-      p.state === 'active' ? { ...p, bag: Math.max(0,p.bag - share) } : p) }
+      p.state === 'active' ? { ...p, bag: Math.max(0,p.bag - (view.weightedShares?.[p.id] ?? share)) } : p) }
   }
   if (beat !== 'deal' && beat !== 'collect' && beat !== 'retreat' && beat !== 'bank') return view
   if (!before) {

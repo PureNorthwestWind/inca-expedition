@@ -5,7 +5,7 @@ import {
 } from '../shared/game.ts'
 import type { Board, CardId, Choice, Player, Profile } from '../shared/game.ts'
 
-import { danger, onDraw, resolveTurn, restriction, prepareMaps, protectRelics, stageItems, startShop, type Expansion } from './shop.ts'
+import { danger, onDraw, weightedShares, resolveTurn, restriction, prepareMaps, protectRelics, stageItems, startShop, type Expansion } from './shop.ts'
 
 export type Game = {
   dlc?: Expansion
@@ -113,8 +113,12 @@ function endStage(game: Game, text: string) {
 // A new treasure never redistributes gems left by earlier draws.
 export function divideTreasure(board: Board, explorers: Player[], value: number) {
   const share = Math.floor(value / explorers.length)
-  for (const p of explorers) p.bag += share
-  const remainder = value % explorers.length
+  let remainder = value
+  for (const p of explorers) {
+    const amount = board.weightedShares?.[p.id] ?? share
+    p.bag += amount
+    remainder -= amount
+  }
   board.trail += remainder
   board.trailByCard[board.path.length - 1] += remainder
 }
@@ -130,15 +134,19 @@ function reveal(game: Game, solo: boolean, campers: Player[] = [], pickup = 0) {
   b.path.push(id)
   b.trailByCard.push(0)
   b.turn++
-  const share = card.kind === 'treasure' ? Math.floor(card.value / b.drawCount) : 0
+  b.weightedShares = game.dlc && card.kind === 'treasure' ? weightedShares(game, explorers, card.value) : undefined
+  const share = b.weightedShares ? Math.max(...Object.values(b.weightedShares)) :
+    card.kind === 'treasure' ? Math.floor(card.value / b.drawCount) : 0
   const steps = turnSteps(campers.length, pickup, campers.some(p => p.gain > 0), share)
   game.animationEnd = Date.now() + steps.reduce((ms, step) => ms + STEP_MS[step], 0)
   b.deadline = solo ? 0 : game.animationEnd + TURN_SECONDS * 1000
 
   if (card.kind === 'treasure') {
     divideTreasure(b, explorers, card.value)
-    if (game.dlc) onDraw(game, explorers, share)
-    b.history.push(`${card.name}（${card.value}）· ${treasureText(card.value, explorers.length)}。沿途共 ${b.trail} 颗`)
+    if (game.dlc) onDraw(game, explorers)
+    const split = b.weightedShares ? '按权重分配 · '+explorers.map(p=>p.name+' '+b.weightedShares![p.id]+' 颗').join('、') :
+      treasureText(card.value, explorers.length)
+    b.history.push(`${card.name}（${card.value}）· ${split}。沿途共 ${b.trail} 颗`)
   } else if (isHazard(id)) {
     const label = CARDS[id].label
     if (!repeat) {

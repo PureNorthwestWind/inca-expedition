@@ -32,3 +32,36 @@ dialog{background:linear-gradient(120deg,#203739,#0b1c20 73%);color:#fff6de;font
 #market-root{display:contents}.status{margin-left:auto;font-weight:600;color:#ffda90}.ico{stroke-width:2}.tools{flex-wrap:wrap}.actions{flex-wrap:wrap}.tag svg,.freeze svg{width:1.26em;height:1.26em}.detailsHead svg{width:1.3rem;height:1.3rem}.actions select{max-width:14rem}.view .pic{pointer-events:none}.copy p{text-align:left}.actions .error{font-size:1rem}.actions .spend{margin-right:auto}.dlc-time{color:#ffe59c}.sub{letter-spacing:.07rem}.quote div{overflow-wrap:anywhere}.quote b{display:block}.name{white-space:nowrap}.wallet{white-space:nowrap}.ready-msg{text-align:center;color:#92edda}.row{white-space:nowrap}
 @media(max-aspect-ratio:6/5){#place{display:none}#atlas{padding:.4rem}#atlas svg{display:none}.stage{font-size:1.38rem}.stage .dlc-time{padding:0}.row #refresh{padding:.5rem}.row #slots{display:none}#reset{font-size:1.35rem}footer{gap:.4rem}footer .line{display:none}#pack{padding:.4rem .65rem}#pack svg{width:1.5rem}#next{min-width:11rem}.detailsHead svg{width:2rem;height:2rem}.actions select{max-width:100%}.actions{gap:.6rem}.tools{padding:.7rem 1rem}.tools button{padding:.65rem}.quote div{font-size:1.31rem}.tile .name{font-size:1.55rem}}
 @media(min-aspect-ratio:6/5){#shelf:has(>.tile:nth-child(9)){grid-template-columns:repeat(5,1fr)}}
+
+header .countdown {font-size:clamp(10px,1.14rem,18px)}
+.wallet {font-variant-numeric:tabular-nums;transition:color .2s,box-shadow .2s}
+.wallet[data-paying] {color:#ffd587;box-shadow:inset 0 0 1.2rem #ffb83944,0 0 1rem #ffb83955}
+.wallet[data-paying] img {animation:spend-gem .38s alternate infinite ease-in-out}
+@keyframes spend-gem {to {transform:scale(.84) rotate(-12deg);filter:brightness(1.6)}}
+.detailsHead {position:sticky;top:0;z-index:3;background:#142b2d}
+.detailsHead .countdown {font-size:clamp(10px,1rem,15px);margin-left:auto;margin-right:1.4rem}
+.detailsHead .countdown svg {width:1.6em;height:1.8em}
+dialog:has(.checkout) {width:min(92vw,34rem)}
+.checkout {text-align:center;padding:2rem;line-height:1.7}
+.checkout > svg {width:3rem;height:3rem;color:#efc47c}
+.checkout h3 {font-size:1.6em;margin:.35em 0}
+.checkout p {color:#d7e8df}
+.checkout .cost {display:inline-flex;color:#ffdf94;font-weight:bold;vertical-align:middle}
+.checkout + .actions {justify-content:center}
+@media(max-aspect-ratio:6/5) {
+  header {position:fixed;top:0;left:0;right:0;z-index:5;padding:0 1.5rem;height:9rem;
+    background:linear-gradient(#061413,#0b211fee);border-bottom:1px solid #cfac6866}
+  header .brand {align-items:flex-start}
+  header h1 {font-size:1.9rem;letter-spacing:.08rem}
+  header .crest {width:4.7rem;height:4.7rem}
+  header .stage {left:6.8rem;top:4.9rem;font-size:1.28rem;}
+  header .countdown {font-size:1.52rem}
+  header .countdown > span {display:none}
+  header .wallet {min-width:7rem;padding:.5rem .7rem;font-size:1.95rem}
+  header .wallet img {width:1.9rem}
+  .detailsHead .countdown {font-size:1.45rem}
+  dialog:has(.checkout) {width:90vw}
+  .checkout h3 {font-size:1.28em}
+  .checkout .cost {font-size:1em}
+}
+@media(prefers-reduced-motion:reduce) { .wallet[data-paying] img {animation:none} }

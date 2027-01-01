@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { Countdown, useDialog } from './feedback'
 import type { CSSProperties, ReactNode, ButtonHTMLAttributes } from 'react'
 import { ChevronDown, X } from 'lucide-react'
 import { CARDS, KINDS, MAX_ROUNDS, minRounds, type CardId } from '../shared/game'
@@ -40,12 +40,7 @@ export function Button({ variant = 'gold', className = '', children, ...props }:
 export function Modal({ title, onClose, children, wide = false }: {
   title: string; onClose: () => void; children: ReactNode; wide?: boolean
 }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const el = ref.current!
-    el.showModal()
-    return () => el.close()
-  }, [])
+  const ref = useDialog()
   return <dialog ref={ref} className={`panel modal ${wide ? 'wide' : ''}`} aria-label={title}
     onCancel={e => { e.preventDefault(); onClose() }}
     onClick={e => { if (e.target === e.currentTarget) onClose() }}>
@@ -54,6 +49,7 @@ export function Modal({ title, onClose, children, wide = false }: {
         <Ornament><h2>{title}</h2></Ornament>
         <button type="button" className="round close" aria-label="关闭" onClick={onClose}><X size={20} /></button>
       </div>
+      <Countdown />
       <div className="modal-scroll">{children}</div>
     </div>
   </dialog>

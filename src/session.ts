@@ -65,9 +65,15 @@ export function useGame(notice: (text: string) => void) {
       forget()
       notice('你已被房主移出房间')
     })
+    let lastDeadline = 0, localDeadline = 0
     socket.on('view', data => {
       // Render the server's countdown even when the player's clock is ahead or behind.
-      if (data.deadline) data.deadline += Date.now() - data.sentAt
+      // Repeated snapshots for this decision must not jitter or restart the alarm.
+      if (data.deadline !== lastDeadline) {
+        lastDeadline = data.deadline
+        localDeadline = lastDeadline ? lastDeadline + Date.now() - data.sentAt : 0
+      }
+      data.deadline = localDeadline
       setView(data)
     })
     socket.connect()
@@ -96,11 +102,31 @@ export function useGame(notice: (text: string) => void) {
   return { view, status, send, pending }
 }
 
-// A short filtered noise envelope, like a page flick or a card landing on the table.
 let ctx: AudioContext | undefined
+// Two brief, damped strikes on the same bronze bell.
+export function timeWarning() {
+  if (localStorage.getItem('inca-muted') === '1' || !window.AudioContext) return
+  ctx ??= new AudioContext()
+  if (ctx.state !== 'running') return
+  for (const delay of [0, .22]) {
+    const t = ctx.currentTime + delay
+    for (const [frequency, level] of [[840,.115],[1740,.05],[2430,.022]]) {
+      const tone = ctx.createOscillator(), gain = ctx.createGain()
+      tone.frequency.value = frequency
+      gain.gain.setValueAtTime(.0001,t)
+      gain.gain.exponentialRampToValueAtTime(level,t+.008)
+      gain.gain.exponentialRampToValueAtTime(.0001,t+.46)
+      tone.connect(gain).connect(ctx.destination)
+      tone.start(t)
+      tone.stop(t+.48)
+    }
+  }
+}
+// A short filtered noise envelope, like a page flick or a card landing on the table.
 export function effect(flip = false) {
   if (localStorage.getItem('inca-muted') === '1' || !window.AudioContext) return
   ctx ??= new AudioContext()
+  if (ctx.state === 'suspended') void ctx.resume()
   const t = ctx.currentTime
   const duration = flip ? 0.23 : 0.08
   const sound = ctx.createBufferSource()
